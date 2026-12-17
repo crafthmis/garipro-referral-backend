@@ -1,16 +1,18 @@
-# Instructor Referral Service
+# GariPro Referral Platform: Backend
 
-Standalone Go service for the GariPro instructor referral program.
-An instructor refers another instructor; when the referred instructor qualifies, the referrer is paid out by M-Pesa.
+Standalone Go (Gin) + PostgreSQL service for the instructor referral platform (spec GP-SPEC-001 v0.9).
+It is a separate system from the LMS: its own users, auth (random one-time codes), payments, course access,
+commissions and payouts. Frontend: `d:\Coding\ReactProject\garipro-referral-frontend` (Next.js).
 
-## Open design decisions
-- Qualification rule for a reward (joins, completes profile, teaches N sessions, first paid month?).
-- Reward amount (fixed or tiered), caps per instructor, and fraud checks (self-referral, duplicate phone or document ID).
-- Payout rail: the existing M-Pesa gateway is STK push (collect money) only. Paying out needs M-Pesa B2C, which is a separate integration.
-- How this service learns about events from lms-garipro-backend (webhook, shared signed JWT, or polling).
-- Which database (own PostgreSQL, stored procedures only, like the LMS).
+Single Postgres schema (no tenants). Money is numeric(12,2). Ledger rows are append-only.
 
-## Layout
-cmd/server (entrypoint), internal/config, internal/http, internal/store, db/schema.
+## Build order (spec section 04)
+R0 auth with random OTP, R1 school registry, R2 student signup + M-Pesa STK payment, R2b installments,
+R3 instructor onboarding + invites, R3b content creators, R4 commission ledger + Friday batches, R5 B2C payouts
+(a separate worker process, the only holder of Safaricom credentials). R6 to R18 are post-MVP.
 
-Run: `go run ./cmd/server` (default port 3610, `/health`).
+## Decisions needed because this is not built on the LMS
+The spec assumed the LMS provided JWT, vouchers, M-Pesa STK, notifications and video playback. Here each must be
+built or integrated: auth/OTP, SMS + email, STK push, course content and video hosting, access rules.
+
+Run: `go run ./cmd/server` (port 3610, `/health`).

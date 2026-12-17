@@ -1,9 +1,10 @@
 package main
 
 import (
-	"log"
 	"net/http"
 	"os"
+
+	"github.com/gin-gonic/gin"
 )
 
 func main() {
@@ -11,11 +12,9 @@ func main() {
 	if port == "" {
 		port = "3610"
 	}
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"success":true,"message":"ok"}`))
+	r := gin.Default()
+	r.GET("/health", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"success": true, "message": "ok"})
 	})
-	log.Printf("instructor-referral listening on :%s", port)
-	log.Fatal(http.ListenAndServe(":"+port, mux))
+	_ = r.Run(":" + port)
 }
