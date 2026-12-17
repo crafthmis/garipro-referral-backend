@@ -252,3 +252,14 @@ Decisions: in-memory per-IP limiter, 20 requests per 60 s, 429 rate_limited + Re
 Status: approved, waiting for `/riper execute`.
 Status 2026-12-17: rate-limit checklist 1-11 done; pending REVIEW on user command.
 REVIEW ACCEPTED 2026-12-17 (user): rate-limit checklist cleared. Uncommitted in backend (7 files + memory bank) and frontend (3 files).
+
+## PLAN 2026-12-17: ::1 in the production TRUSTED_PROXIES example
+Finding (live check): a proxy connecting over IPv6 loopback (::1) is not covered by 127.0.0.1, so its X-Forwarded-For is ignored and all visitors share one allowance. Code is correct; only the example value and the docs need the address. Config file name, parse code and tests stay as they are (the existing parse accepts a comma list; ::1 is a valid entry).
+Open question: which address Caddy really connects from on the server (loopback v4, v6, or another host). Plan uses "127.0.0.1,::1" as the example; the server's own config/env.json is set by the user.
+1. config/env.example.json: production TRUSTED_PROXIES from "127.0.0.1" to "127.0.0.1,::1".
+2. docs/instructor_api.md rate-limit paragraph: production example becomes `127.0.0.1,::1`; add one sentence that a proxy reaching the server over IPv6 loopback needs ::1 listed, and that the listed address must be the one the proxy connects from.
+3. No Go, test, frontend or config/env.json change. Checks: node JSON parse of env.example.json (no output of values beyond ok), go build and go vet unchanged, no test run needed beyond REQUIRE_DB=1 go test ./tests/... -count=1.
+4. Update memory_bank progress.md and activeContext.md; no commit.
+Status: awaiting approval.
+Status 2026-12-17: ::1 checklist 1-4 done; pending REVIEW on user command.
+REVIEW ACCEPTED 2026-12-17 (user): ::1 checklist cleared. Uncommitted: env.example.json, docs/instructor_api.md, memory bank.
