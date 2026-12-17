@@ -2,6 +2,8 @@ package routes_test
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -49,5 +51,30 @@ func TestReferralAndLOVRoutesRegisteredAndGuarded(t *testing.T) {
 		if !registered[key] {
 			t.Errorf("public route missing: %s", key)
 		}
+	}
+}
+
+// The link check allows 20 requests a minute per client address; the 21st is answered 429 before the
+// controller runs. An empty body makes the controller answer 400 without touching the database, so the
+// 400s prove the first 20 reached it and the 429 proves the 21st did not.
+func TestVerifyReferralIsRateLimited(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	routes.RegisterReferralRoutes(r.Group("/api"), utils.JWTWithRBACMiddleware())
+	do := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/referrals/verify", strings.NewReader(""))
+		req.RemoteAddr = "10.9.9.9:4000"
+		r.ServeHTTP(w, req)
+		return w
+	}
+	for i := 1; i <= 20; i++ {
+		if w := do(); w.Code != http.StatusBadRequest {
+			t.Fatalf("request %d: %d, want 400 from the controller", i, w.Code)
+		}
+	}
+	w := do()
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
+		t.Fatalf("request 21: %d (Retry-After %q), want 429 with Retry-After", w.Code, w.Header().Get("Retry-After"))
 	}
 }

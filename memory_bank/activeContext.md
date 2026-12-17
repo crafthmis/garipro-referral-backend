@@ -232,3 +232,23 @@ Repo: garipro-referral-frontend only. (A) ReferralsList asks for "my referrals" 
 Status: approved, waiting for `/riper execute`.
 Status 2026-12-17: checklist items 1-9 done; pending REVIEW on user command.
 REVIEW ACCEPTED 2026-12-17 (user): referral frontend defects checklist cleared. Uncommitted in garipro-referral-frontend (3 files). No task in flight.
+
+## PLAN DRAFT 2026-12-17 (user /riper plan): rate limit on POST /api/referrals/verify
+Findings: the link token is 256 bits, so guessing is not the risk; the risks are request floods on a public endpoint (the DB write path takes a row lock) and a person holding the link being able to lock it (intrinsic, not solved by an IP limit). gin's default trusts every proxy, so ClientIP() follows X-Forwarded-For and a per-IP limit is spoofable until trusted proxies are set; main.go sets none today and nothing uses ClientIP yet. Proposed: in-memory per-IP limiter as a utils middleware factory (closure state, no struct), 20 requests per 60 s per client IP, 429 `rate_limited` + Retry-After + data.retry_after_seconds, runs before the handler so it never counts as a wrong try; env key TRUSTED_PROXIES (comma list, empty = trust none) in env.example only; frontend maps rate_limited; docs updated. Alternative kept: DB-backed counter (OTP precedent; survives restarts and several instances; adds a write per request). Awaiting approval; no checklist recorded yet.
+
+## Approved Checklist (2026-12-17, user "Approved, production sits behind Caddy") - rate limit on verify
+Decisions: in-memory per-IP limiter, 20 requests per 60 s, 429 rate_limited + Retry-After + data.retry_after_seconds; TRUSTED_PROXIES (comma list, empty = trust none) in config/env.example.json only (development empty; production example 127.0.0.1 = Caddy on the same host, to be confirmed by the user before deploy; config/env.json is never edited by me).
+1. Backend config/env.example.json: add TRUSTED_PROXIES in both blocks.
+2. Backend cmd/server/main.go or routes/routes.go (wherever the router is built): read TRUSTED_PROXIES and call SetTrustedProxies; empty = none.
+3. New utils/rate_limit.go: RateLimit(name, max, window) factory, per client IP, 429 in the APIResponse envelope with Retry-After, sweep and entry cap.
+4. routes/referral_routes.go: limiter on POST /referrals/verify (20 per 60 s); update the route comment.
+5. New tests/utils/rate_limit_test.go: N pass, N+1 gets 429 with Retry-After and retry_after_seconds, IPs counted apart, window reopens, idle entries swept.
+6. tests/routes/ test: a throttled verify never reaches the controller, so no wrong try is counted.
+7. Backend docs/instructor_api.md: 429 rate_limited and TRUSTED_PROXIES.
+8. Frontend src/api/referralErrors.ts: rate_limited wording and a wait-seconds reader; extend referralErrors.node.test.mjs.
+9. Frontend ApplyForm/index.tsx: on rate_limited show the wait message on Confirm, tries-left unchanged.
+10. Static checks: backend build, vet, REQUIRE_DB=1 go test ./tests/... -count=1; frontend tsc, npm run lint, lint:css, test:api, npm run build. No browser check.
+11. Update referral memory_bank progress.md and activeContext.md; no commit.
+Status: approved, waiting for `/riper execute`.
+Status 2026-12-17: rate-limit checklist 1-11 done; pending REVIEW on user command.
+REVIEW ACCEPTED 2026-12-17 (user): rate-limit checklist cleared. Uncommitted in backend (7 files + memory bank) and frontend (3 files).

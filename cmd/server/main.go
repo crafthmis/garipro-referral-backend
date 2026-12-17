@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -69,6 +70,17 @@ func main() {
 	}
 
 	router := gin.New()
+	// Only these addresses (the reverse proxy, e.g. Caddy) may set the client address through X-Forwarded-For;
+	// empty means none, so the socket address is the client. The rate limit on a public route relies on it.
+	proxies := []string{}
+	for _, p := range strings.Split(os.Getenv("TRUSTED_PROXIES"), ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			proxies = append(proxies, p)
+		}
+	}
+	if err := router.SetTrustedProxies(proxies); err != nil {
+		log.Fatalf("Invalid TRUSTED_PROXIES: %v", err)
+	}
 	router.Use(gin.Logger())
 	router.Use(gin.Recovery())
 	router.Use(utils.CORSMiddleware(os.Getenv("CORS_ALLOWED_DOMAIN")))
