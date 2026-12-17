@@ -14,7 +14,6 @@ import (
 	"time"
 
 	// "referral.garipro.com/services" // Removed to fix import cycle
-	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
@@ -38,26 +37,6 @@ type SchemaVersion struct {
 	ScriptName string    `gorm:"column:scriptname"`
 	ScriptHash string    `gorm:"column:scripthash"`
 	Applied    time.Time `gorm:"column:applied"`
-}
-
-// GetSchemaFromContext extracts the tenant schema from the context
-func GetSchemaFromContext(ctx context.Context) (string, error) {
-	ginCtx, ok := ctx.(*gin.Context)
-	if !ok {
-		return "", fmt.Errorf("invalid context type")
-	}
-
-	tenantSchema, exists := ginCtx.Get("tenant_schema")
-	if !exists {
-		return "", fmt.Errorf("tenant schema not found in context")
-	}
-
-	schemaName, ok := tenantSchema.(string)
-	if !ok {
-		return "", fmt.Errorf("invalid tenant schema type")
-	}
-
-	return schemaName, nil
 }
 
 // buildPlaceholders creates SQL parameter placeholders and values from a map
@@ -268,53 +247,6 @@ func CallProcedure(ctx context.Context, procedureName string, params interface{}
 	}, ParamsToMap(orderedParams))
 }
 
-// Update CallTenantFunction to use the new implementation
-func CallTenantFunction(ctx context.Context, functionName string, params interface{}, result interface{}) error {
-	schema, err := GetSchemaFromContext(ctx)
-	if err != nil {
-		return err
-	}
-
-	// Qualify the function name with schema
-	qualifiedName := schema + "." + functionName
-
-	// Use the standard function call with the qualified name
-	return CallFunction(ctx, qualifiedName, params, result)
-}
-
-// CallTenantFunctionWithOptions executes a tenant-specific database function with options for response handling
-func CallTenantFunctionWithOptions(ctx context.Context, functionName string, params interface{}, result interface{}, options ResponseOption) error {
-	// Set default return type to JSON if not specified
-	if options.ReturnType == "" {
-		options.ReturnType = ReturnTypeJSON
-	}
-
-	schema, err := GetSchemaFromContext(ctx)
-	if err != nil {
-		return err
-	}
-
-	// Qualify the function name with schema
-	qualifiedName := schema + "." + functionName
-
-	// Use the function call with options using the qualified name
-	return CallFunctionWithOptions(ctx, qualifiedName, params, result, options)
-}
-
-// Update CallTenantProcedure to use the new implementation
-func CallTenantProcedure(ctx context.Context, procedureName string, params interface{}) error {
-	schema, err := GetSchemaFromContext(ctx)
-	if err != nil {
-		return err
-	}
-
-	// Qualify the procedure name with schema
-	qualifiedName := schema + "." + procedureName
-
-	// Use the standard procedure call with the qualified name
-	return CallProcedure(ctx, qualifiedName, params)
-}
-
 // CallProcedureWithResult executes a stored procedure with OUT parameters and returns the result.
 // PostgreSQL returns OUT parameters as columns when called via Raw().Scan().
 func CallProcedureWithResult(ctx context.Context, procedureName string, params interface{}, result interface{}) error {
@@ -344,15 +276,6 @@ func CallProcedureWithResult(ctx context.Context, procedureName string, params i
 	return ExecuteWithErrorLogging(ctx, procedureName, func() error {
 		return GetDB().WithContext(ctx).Raw(query, values...).Scan(result).Error
 	}, ParamsToMap(orderedParams))
-}
-
-// CallTenantProcedureWithResult is the tenant-scoped variant of CallProcedureWithResult.
-func CallTenantProcedureWithResult(ctx context.Context, procedureName string, params interface{}, result interface{}) error {
-	schema, err := GetSchemaFromContext(ctx)
-	if err != nil {
-		return err
-	}
-	return CallProcedureWithResult(ctx, schema+"."+procedureName, params, result)
 }
 
 // CallProcedureWithMultipleResults executes a stored procedure with multiple OUT parameters.
@@ -420,15 +343,6 @@ func CallProcedureWithMultipleResults(ctx context.Context, procedureName string,
 	}, ParamsToMap(orderedParams))
 }
 
-// CallTenantProcedureWithMultipleResults is the tenant-scoped variant of CallProcedureWithMultipleResults.
-func CallTenantProcedureWithMultipleResults(ctx context.Context, procedureName string, params interface{}, outParams map[string]interface{}) error {
-	schema, err := GetSchemaFromContext(ctx)
-	if err != nil {
-		return err
-	}
-	return CallProcedureWithMultipleResults(ctx, schema+"."+procedureName, params, outParams)
-}
-
 // HashFile computes the SHA-256 hash of a file
 func HashFile(filePath string) (string, error) {
 	file, err := os.Open(filePath)
@@ -473,12 +387,8 @@ func ProcessDirectory(directory string, extensions []string) ([]string, error) {
 
 // LogDatabaseError logs database errors with context information
 func LogDatabaseError(ctx context.Context, operation string, err error, params map[string]interface{}) {
-	// Get tenant schema if available
-	schema, _ := GetSchemaFromContext(ctx)
-
-	// Log the error with tenant context
-	fmt.Printf("Database error in %s (schema: %s): %v\nParams: %v\n",
-		operation, schema, scrubKeyMaterial(err, params), redactLoggedParams(params))
+	fmt.Printf("Database error in %s: %v\nParams: %v\n",
+		operation, scrubKeyMaterial(err, params), redactLoggedParams(params))
 
 	//TODO: Here add additional logging to a file or database
 }
@@ -593,7 +503,7 @@ func ReadJSONFile(filePath string, target interface{}) error {
 // to the full relative path so the result is a TOTAL order.
 //
 // The fallback is not cosmetic. Numeric prefixes are heavily duplicated across
-// domain directories -- 50 tenant schema files share prefix 650, 11 share 350,
+// domain directories -- many schema files share prefixes (650, 350),
 // 11 share 600 -- and the previous implementation compared prefixes only. Two
 // files with equal prefixes therefore compared as "equal" in both directions,
 // and because sort.Slice is not stable, their relative order was unspecified:
