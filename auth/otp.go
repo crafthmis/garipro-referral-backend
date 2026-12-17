@@ -18,8 +18,8 @@ import (
 // The other values (lifetime, attempts, lock, sends per hour) are settings in settings.go.
 const OTPCodeLength = 6
 
-// GenerateOTP returns a uniformly random 6-digit code from crypto/rand. There is no fixed or
-// development code in any mode.
+// GenerateOTP returns a uniformly random 6-digit code from crypto/rand. It is always random; the only
+// fixed code is the guarded development test code (OTPTestCode in settings.go), which the caller chooses.
 func GenerateOTP() (string, error) {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {

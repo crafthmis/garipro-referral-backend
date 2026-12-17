@@ -137,7 +137,7 @@ func CreateEntity(ctx context.Context, req models.CreateEntityRequest) error {
 
 - `utils.JWTWithRBACMiddleware()` validates the Bearer token, then reads the user's enabled flag and role **from the database on every request** (the token's role is ignored). A disabled user gets 401 `account_disabled`.
 - `utils.RequirePermission("resource", "action")` asks `fnc_check_user_action` whether the user's role holds `resource.action`. Roles and permissions are rows (`tbl_role`, `tbl_permission`, `tbl_role_permission`, `tbl_user_role`), seeded by SQL under `db/schema/rbac/850-*`.
-- Login is OTP only. Codes come from `crypto/rand`, only an HMAC hash is stored, 5 minute expiry, 5 wrong tries lock the account for 15 minutes, 5 sends per hour. Unknown and disabled accounts get a generic success on send. There is no fixed or default dev OTP.
+- Login is OTP only. Codes come from `crypto/rand`, only an HMAC hash is stored, 5 minute expiry, 5 wrong tries lock the account for 15 minutes, 5 sends per hour. Unknown and disabled accounts get a generic success on send. There is no default dev OTP. The only fixed code is the guarded test code `OTP_TEST_CODE` (six digits, honoured only when `GO_ENV` is `development`, ignored in production; with it no email or SMS is sent, and it is set by the developer in their own `config/env.json`, never committed).
 - Token generation is called from controllers only.
 
 ## Config and environment

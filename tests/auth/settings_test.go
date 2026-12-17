@@ -47,3 +47,45 @@ func TestOTPAndTokenSettingsIgnoreBadValues(t *testing.T) {
 		t.Fatal("a bad value must fall back to the default, never switch a limit off")
 	}
 }
+
+func TestOTPTestCodeOnlyInDevelopmentWithSixDigits(t *testing.T) {
+	cases := []struct {
+		name, env, code, want string
+	}{
+		{"development with six digits", "development", "123456", "123456"},
+		{"spaces around it are trimmed", "development", " 123456 ", "123456"},
+		{"production ignores it", "production", "123456", ""},
+		{"no environment ignores it", "", "123456", ""},
+		{"empty means off", "development", "", ""},
+		{"too short", "development", "12345", ""},
+		{"too long", "development", "1234567", ""},
+		{"not numeric", "development", "12345a", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("GO_ENV", c.env)
+			t.Setenv(auth.OTPTestCodeKey, c.code)
+			if got := auth.OTPTestCode(); got != c.want {
+				t.Fatalf("OTPTestCode() = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestGenerateOTPStaysRandomWithTestCode(t *testing.T) {
+	t.Setenv("GO_ENV", "development")
+	t.Setenv(auth.OTPTestCodeKey, "123456")
+	same := 0
+	for i := 0; i < 20; i++ {
+		c, err := auth.GenerateOTP()
+		if err != nil || !auth.ValidOTPFormat(c) {
+			t.Fatalf("GenerateOTP: %q %v", c, err)
+		}
+		if c == "123456" {
+			same++
+		}
+	}
+	if same > 2 {
+		t.Fatal("GenerateOTP must stay random; the test code is chosen by the caller")
+	}
+}

@@ -101,4 +101,8 @@ These values are environment keys (listed in `config/env.example.json`, both blo
 | `RATE_LIMIT_REFERRAL_VERIFY_MAX` / `_WINDOW_SECONDS` | 20 / 60 | link check requests per client address per window |
 | `RATE_LIMIT_STUDENT_REGISTER_MAX` / `_WINDOW_SECONDS` | 20 / 60 | student sign-up requests per client address per window |
 
+### Test sign-in code (development only)
+
+`OTP_TEST_CODE` is a six-digit string, empty by default (off). It is read as text when a code is requested and counts only when `GO_ENV` is `development`; in production, or when empty, not six digits or not numeric, it is ignored and every code stays random. With it active, `POST /api/auth/otp/send` stores that code in place of a random one and sends no email or SMS (the server logs only the user id), and `POST /api/auth/otp/verify` accepts it. Hashing, expiry, the wrong-try lock and the hourly send limit apply as for any code. Set it in your own `config/env.json`; `config/env.example.json` shows `123456` in the development block and an empty value in production. At startup the server logs a warning when the key is active, or when it is set but ignored.
+
 The SMS and email text show the code lifetime in whole minutes, so a lifetime that is not a whole number of minutes is shown rounded down.

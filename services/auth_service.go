@@ -82,9 +82,14 @@ func SendOTP(ctx *gin.Context, req models.SendOTPRequest) error {
 		return nil
 	}
 
-	code, err := auth.GenerateOTP()
-	if err != nil {
-		return fmt.Errorf("failed to generate OTP: %w", err)
+	// Development only: a configured six-digit test code replaces the random one and nothing is sent.
+	testCode := auth.OTPTestCode()
+	code := testCode
+	if code == "" {
+		var genErr error
+		if code, genErr = auth.GenerateOTP(); genErr != nil {
+			return fmt.Errorf("failed to generate OTP: %w", genErr)
+		}
 	}
 	hash, err := auth.HashOTP(user.UserID, code)
 	if err != nil {
@@ -113,6 +118,11 @@ func SendOTP(ctx *gin.Context, req models.SendOTPRequest) error {
 		default:
 			return nil // user vanished between the lookup and the store
 		}
+	}
+
+	if testCode != "" {
+		fmt.Printf("WARN: test OTP code in use for user %d; no email or SMS sent\n", user.UserID)
+		return nil
 	}
 
 	emailErr := auth.SendOTPEmail(user.Email, user.FirstName, code)

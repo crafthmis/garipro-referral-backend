@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"os"
+	"strings"
 	"time"
 
 	"referral.garipro.com/config"
@@ -39,6 +41,23 @@ func OTPLockDuration() time.Duration {
 
 // OTPMaxSendsPerHour is the codes that may be sent to one account in an hour (default 5).
 func OTPMaxSendsPerHour() int { return config.EnvInt(envOTPMaxSendsPerHour, defaultOTPMaxSendsPerHour) }
+
+// OTPTestCodeKey is the environment key of the development-only fixed sign-in code.
+const OTPTestCodeKey = "OTP_TEST_CODE"
+
+// OTPTestCode returns the fixed sign-in code for testing, or "" when there is none. It counts only when GO_ENV is
+// development and the value is exactly six digits; in any other case (production, empty, malformed) it is ignored
+// and codes stay random. Read at use time, never at package start.
+func OTPTestCode() string {
+	if os.Getenv("GO_ENV") != "development" {
+		return ""
+	}
+	code := strings.TrimSpace(os.Getenv(OTPTestCodeKey))
+	if !ValidOTPFormat(code) {
+		return ""
+	}
+	return code
+}
 
 // ApplyTokenTTL is how long the sign-up token stays valid after the referral check (default 30 minutes).
 func ApplyTokenTTL() time.Duration {

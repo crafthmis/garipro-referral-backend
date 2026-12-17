@@ -53,6 +53,14 @@ func main() {
 	}
 	fmt.Println("✓ Encryption system initialized successfully")
 
+	if os.Getenv(auth.OTPTestCodeKey) != "" {
+		if auth.OTPTestCode() != "" {
+			fmt.Println("WARN: OTP_TEST_CODE is active: sign-in uses a fixed code and sends no email or SMS (development only)")
+		} else {
+			fmt.Println("WARN: OTP_TEST_CODE is set but ignored (needs GO_ENV=development and exactly six digits)")
+		}
+	}
+
 	// Stuck-payment alerts go out through the shared SMTP sender.
 	services.SetStuckAlertSender(auth.SendEmail)
 
