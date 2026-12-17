@@ -9,7 +9,7 @@ import (
 	"referral.garipro.com/models"
 )
 
-// StartAttempt starts a run of a published test for a student, or hands back the open one (Resumed true).
+// StartAttempt starts a run of a published test for a student, or hands back the open one.
 // A finished latest attempt is returned unchanged unless retake is true. An unknown or unpublished test is 404.
 func StartAttempt(ctx context.Context, userID, testID uint, retake bool) (*models.StartAttemptResult, error) {
 	var (
@@ -29,9 +29,7 @@ func StartAttempt(ctx context.Context, userID, testID uint, retake bool) (*model
 	if attemptID <= 0 {
 		return nil, fmt.Errorf("failed to start attempt: the database did not return an id")
 	}
-	clock, err := GetAttemptClock(ctx, userID, uint(attemptID))
-	resumed := err == nil && (len(clock.AnsweredQstIDs) > 0 || clock.ElapsedSeconds > 2)
-	return &models.StartAttemptResult{AttemptID: uint(attemptID), Status: status, AttemptNo: attemptNo, Resumed: resumed && status == models.AttemptInProgress}, nil
+	return &models.StartAttemptResult{AttemptID: uint(attemptID), Status: status, AttemptNo: attemptNo}, nil
 }
 
 // GetAttemptClock returns the clock and progress of one of the student's attempts (404 when it is not theirs).

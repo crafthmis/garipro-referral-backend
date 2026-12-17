@@ -18,7 +18,6 @@ type StartAttemptResult struct {
 	AttemptID uint   `json:"tta_id"`
 	Status    string `json:"status"`
 	AttemptNo int    `json:"attempt_no"`
-	Resumed   bool   `json:"resumed"`
 }
 
 // SubmitAnswerRequest is the body of POST /attempts/:id/answers. SelectedOptionIndices are 0-based option positions.

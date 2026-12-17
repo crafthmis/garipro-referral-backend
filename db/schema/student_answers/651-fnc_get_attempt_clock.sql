@@ -1,5 +1,5 @@
 -- The clock and progress of one attempt, computed in SQL in whole seconds (never ISO strings:
--- started_at has no time zone). Returns JSON null when the attempt is not this user's.
+-- started_at has no time zone). Returns JSON null (jsonb null, never SQL NULL) when the attempt is not this user's.
 --   time_limit_seconds / remaining_seconds are null for an untimed test
 --   expired      past the limit (the client should submit now)
 --   hard_expired past limit + grace (no more answers are taken; submit closes it as timed out)
@@ -13,7 +13,7 @@ DECLARE
 BEGIN
     SELECT * INTO a FROM public.tbl_test_attempt WHERE tta_id = p_tta_id AND usr_id = p_usr_id;
     IF NOT FOUND THEN
-        RETURN NULL;
+        RETURN 'null'::jsonb;
     END IF;
     SELECT time_limit_minutes * 60 INTO v_limit FROM public.tbl_test WHERE tst_id = a.tst_id;
     v_el := GREATEST(0, floor(extract(epoch FROM (COALESCE(a.completed_at, LOCALTIMESTAMP) - a.started_at)))::integer);

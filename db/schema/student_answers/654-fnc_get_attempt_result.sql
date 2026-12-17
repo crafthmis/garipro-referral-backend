@@ -9,7 +9,7 @@ DECLARE
 BEGIN
     SELECT * INTO a FROM public.tbl_test_attempt WHERE tta_id = p_tta_id AND usr_id = p_usr_id;
     IF NOT FOUND THEN
-        RETURN NULL;
+        RETURN 'null'::jsonb;
     END IF;
     SELECT * INTO t FROM public.tbl_test WHERE tst_id = a.tst_id;
     RETURN jsonb_build_object(

@@ -22,6 +22,7 @@ func SetupRouter(router *gin.Engine) *gin.Engine {
 
 	// Protected routes
 	RegisterMpesaRoutes(api, utils.JWTMiddleware(), utils.RequireRole("admin"))
+	RegisterQuestionRoutes(api, utils.JWTMiddleware())
 
 	return router
 }

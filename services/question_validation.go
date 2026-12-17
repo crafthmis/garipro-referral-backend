@@ -275,4 +275,3 @@ func NormalizeQuestionSearch(s string) (text string, tooLong bool) {
 	}
 	return s, false
 }
-
