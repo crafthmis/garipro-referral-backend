@@ -56,6 +56,9 @@ func main() {
 	// Stuck-payment alerts go out through the shared SMTP sender.
 	services.SetStuckAlertSender(auth.SendEmail)
 
+	// A completed course category payment marks its purchase paid (also when the reconciler repairs it).
+	services.RegisterPurchaseFulfilmentHook()
+
 	// Background jobs stop together with this context.
 	jobsCtx, stopJobs := context.WithCancel(context.Background())
 	go services.StartMpesaReconciler(jobsCtx)

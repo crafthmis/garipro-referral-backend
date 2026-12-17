@@ -32,7 +32,10 @@ INSERT INTO public.tbl_permission (name, resource, action, description) VALUES
     ('referrals.read_own',              'referrals',    'read_own',                'Read your own referrals'),
     ('referrals.read_all',              'referrals',    'read_all',                'Read every referral'),
     ('referrals.revoke',                'referrals',    'revoke',                  'Revoke an open referral'),
-    ('lov.manage',                      'lov',          'manage',                  'Edit the lists of values')
+    ('lov.manage',                      'lov',          'manage',                  'Edit the lists of values'),
+    ('purchases.create',                'purchases',    'create',                  'Buy a licence category'),
+    ('purchases.read_own',              'purchases',    'read_own',                'Read your own purchases'),
+    ('purchases.read_all',              'purchases',    'read_all',                'Read every purchase')
 ON CONFLICT (name) DO NOTHING;
 
 -- admin holds every permission in the catalogue.
@@ -62,6 +65,14 @@ JOIN public.tbl_permission p ON p.name IN (
     'instructors.read_own', 'instructors.change_own_school', 'instructors.change_own_branch',
     'referrals.create', 'referrals.read_own')
 WHERE r.name = 'instructor'
+ON CONFLICT (role_id, prm_id) DO NOTHING;
+
+-- student holds the purchase permissions of its own.
+INSERT INTO public.tbl_role_permission (role_id, prm_id)
+SELECT r.role_id, p.prm_id
+FROM public.tbl_role r
+JOIN public.tbl_permission p ON p.name IN ('purchases.create', 'purchases.read_own')
+WHERE r.name = 'student'
 ON CONFLICT (role_id, prm_id) DO NOTHING;
 
 -- Backfill: every existing user gets the role in tbl_user.role.

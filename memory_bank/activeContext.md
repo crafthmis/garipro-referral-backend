@@ -263,3 +263,24 @@ Open question: which address Caddy really connects from on the server (loopback 
 Status: awaiting approval.
 Status 2026-12-17: ::1 checklist 1-4 done; pending REVIEW on user command.
 REVIEW ACCEPTED 2026-12-17 (user): ::1 checklist cleared. Uncommitted: env.example.json, docs/instructor_api.md, memory bank.
+
+## PLAN 2026-12-17: R2 student purchases (first), then R4 ledger and payouts as a second plan
+User decisions: R2 first then R4; batch pays itself with a pause switch (no approval step); payout-details table with verified flag (for R4); no B2C yet.
+Facts: no student sign-up, licence category, purchase or rate objects exist; tbl_mpesa_payment already has purchase_id (no FK) + purpose and services.SetPaymentFulfilmentHook; InitiateMpesaPayment takes a request and charges synchronously; reconciler repairs undelivered payments; spec R2: KES 1,000 per category incl. VAT, access only after the M-Pesa confirmation, one purchase per student per category, tbl_purchase pending/paid/failed/refunded with net_amount and vat_amount fixed at payment time (VAT 16% as a setting with a start date), invite optional (R3 later).
+Draft checklist (R2 core, no invites, no installments, no content access yet; awaiting approval):
+1. db/schema/lov: seed LOV type licence_categories (A, A_TAXI, B1, B2, C) in 851-seed_lov.sql additive.
+2. db/schema/public/billing: 350-tbl_rate.sql (rate_key, amount, effective_from; keys student_price, vat_rate), 351-tbl_purchase.sql (student user id, category code, amount, net_amount, vat_amount, status, paid_at, mpesa payment id, unique per student+category while pending/paid), 400-fk_purchase.sql (FK to tbl_user, mpesa payment), 650 fnc_get_rate, 651 spo_purchase_start (checks category LOV, no existing pending/paid, reads rates, returns purchase id), 652 spo_purchase_mark_paid (idempotent, splits net/VAT from the rate, sets paid_at), 653 spo_purchase_mark_failed, 654 fnc_get_my_purchases, 655 fnc_get_purchases (staff list), 850-seed_rate.sql (price 1000, VAT 16).
+3. db/schema/rbac: add permissions purchases.create, purchases.read_own, purchases.read_all; student gets create and read_own, admin all (additive seed).
+4. models/purchase.go: StartPurchaseRequest, Purchase, filters. services/purchase_service.go: StartPurchase (spo_purchase_start then InitiateMpesaPayment with purpose course_category and the purchase id), the fulfilment hook registered from main (marks paid or failed), GetMyPurchases, GetPurchases. Errors in services/purchase_errors.go (category_invalid, already_purchased).
+5. controllers/purchase_controller.go and routes/purchase_routes.go: POST /api/purchases, GET /api/purchases/mine, GET /api/purchases (staff); register in routes.go; hook in cmd/server/main.go.
+6. Student sign-up: separate decision (OTP login needs an existing user). Proposed: POST /api/students/register (public, rate limited like verify) creating a student user from name, email and phone, then OTP login as today.
+7. Tests under tests/: db (purchase_mark_paid idempotent, VAT split 862.07/137.93, duplicate refused), services (hook marks paid, failure path), routes (permissions). No real gateway: SetMpesaGatewayForTest.
+8. docs/purchases_api.md and env.example (no new keys); update memory bank. Frontend (student catalogue and pay page) is a separate plan.
+Open questions for the user: student sign-up (item 6) in this plan or separate; refunds in R2 or with R4.
+Status: awaiting approval; nothing executed.
+
+## Completed Checklist (R2 student purchases) 2026-12-17 - review accepted, cleared
+Approved by the user with: student sign-up IS in this plan (item 6); refunds are NOT in R2 (they come with R4, where they reverse commissions). Items 1-8 as drafted in the PLAN above (LOV categories; billing tables rate + purchase with net/VAT split, procedures and functions; purchases.* permissions; models, service, errors and the fulfilment hook registered in main; purchase routes; POST /api/students/register public and rate limited; tests under tests/ with the test gateway only; docs and memory bank). Not in scope: R2b installments, R3 invites, content access, frontend, refunds, R4 ledger.
+Status: items 1-8 DONE; REVIEW ACCEPTED 2026-12-17; checklist cleared.
+Item 7 DONE: tests/services/purchase_sql_test.go (5), tests/services/purchase_service_test.go (6 incl. 2 subtests), tests/routes/purchase_routes_test.go (3); tests/services/rbac_sql_test.go now expects the student role to hold purchases.create and purchases.read_own. Item 8 DONE: docs/purchases_api.md, progress.md.
+Deviation approved 2026-12-17 (user): licence category LOV codes are lowercase a, a_taxi, b1, b2, c (tbl_core_lov chk_core_lov_code allows [a-z0-9_] only); labels stay Class A etc.; API category_code is lowercase. Existing constraint unchanged.

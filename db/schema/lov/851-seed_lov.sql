@@ -92,3 +92,23 @@ JOIN (VALUES
 ) AS v(code, name, sort_order) ON t.name = 'counties'
 ORDER BY v.sort_order
 ON CONFLICT (lov_type_id, code) DO NOTHING;
+
+-- Licence categories a student can buy (R2). Codes are lower case because chk_core_lov_code allows only [a-z0-9_].
+-- metadata: {display_name, sort_order}. Idempotent: existing rows are left as an admin edited them.
+INSERT INTO public.tbl_core_lov_type (name, description) VALUES
+    ('licence_categories', 'Driving licence categories a student can buy (the purchase stores the code)')
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO public.tbl_core_lov (lov_type_id, code, name, description, enabled, metadata)
+SELECT t.lov_type_id, v.code, v.name, NULL, TRUE,
+       jsonb_build_object('display_name', v.name, 'sort_order', v.sort_order)
+FROM public.tbl_core_lov_type t
+JOIN (VALUES
+    ('a',      'Class A',      1),
+    ('a_taxi', 'Class A taxi', 2),
+    ('b1',     'Class B1',     3),
+    ('b2',     'Class B2',     4),
+    ('c',      'Class C',      5)
+) AS v(code, name, sort_order) ON t.name = 'licence_categories'
+ORDER BY v.sort_order
+ON CONFLICT (lov_type_id, code) DO NOTHING;

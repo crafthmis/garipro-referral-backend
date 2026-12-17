@@ -1,4 +1,4 @@
 PROJECT_PHASE: DEVELOPMENT
-RIPER_MODE: NONE
+RIPER_MODE: REVIEW
 LAST_UPDATED: 2026-12-17
-CURRENT_TASK: ::1 trusted proxy example accepted (uncommitted); no task in flight
+CURRENT_TASK: R2 student purchases review accepted; uncommitted; next plan on user command

@@ -16,6 +16,8 @@ var creatorPermissions = []string{
 var instructorPermissions = []string{"instructors.read_own", "instructors.change_own_school", "instructors.change_own_branch",
 	"referrals.create", "referrals.read_own"}
 
+var studentPermissions = []string{"purchases.create", "purchases.read_own"}
+
 func TestRBACSeedAndChecks(t *testing.T) {
 	f := testutil.NewTx(t)
 	check := `SELECT public.fnc_check_user_action($1, $2)`
@@ -65,8 +67,8 @@ func TestRBACSeedAndChecks(t *testing.T) {
 		if n == "payments.resolve" && f.BoolRow(check, instructor, n) {
 			t.Error("instructor allowed payments.resolve")
 		}
-		if f.BoolRow(check, student, n) {
-			t.Errorf("student allowed %s", n)
+		if got, want := f.BoolRow(check, student, n), inList(studentPermissions, n); got != want {
+			t.Errorf("student %s = %v, want %v", n, got, want)
 		}
 		if f.BoolRow(check, disabled, n) {
 			t.Errorf("disabled user allowed %s", n)
