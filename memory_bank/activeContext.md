@@ -1,0 +1,234 @@
+# Referral platform: active context (moved from the LMS memory bank 2026-12-17)
+
+## 2026-12-17 INNOVATE: referral platform R1, proposing a school (separate repos, not LMS code)
+Possibilities only, nothing decided. Duplicate handling: (a) exact normalised name+county returns the existing school (what the R1 backend agent is building now), (b) near matches prompt "is this your school?", (c) accept all and merge later; combinable. Unverified schools: usable at once vs badged everywhere with invites blocked until verified (spec already blocks invites for an unverified new school) vs excluded from DMS pitch counts until verified. Who proposes: inside the sign-up flow, after account creation only, or a public route with rate limit. Abuse limits: per-account daily cap, per-county cap, hold later proposals until the first is reviewed. Seeding: import a licensed-schools list as verified if obtainable. Merge: plain repoint vs keep old name as searchable alias; same-name branches auto-merge or staff decide. Proof of membership: school letter, instructor certificate, or school-contact approval (could double as first DMS link). Note: R1 code was already started by agents before this INNOVATE, so any option chosen may mean PLAN changes to it.
+
+## 2026-12-17 PLAN: referral platform, shape fix + instructor onboarding + LMS permission model
+
+Repos: BE d:\Coding\GoProjects\garipro-referral-backend, FE d:\Coding\ReactProject\garipro-referral-frontend (branch dev, nothing committed).
+
+Decisions: content creators (and admin) add/verify/edit/merge schools (merges final, instructors move to target + email/SMS notice), onboard instructors (create account approved at once, or approve sign-ups; 4 files: ID front, ID back, licence, photo(image only); JPEG/PNG/PDF 5MB; kept forever; applications all kept, latest decision counts; reapply unlimited; rejection reason free text; email+SMS notices only, no login before approval). Duplicate = same national ID (encrypted) -> linked, approval only adds files. Licence number unique, encrypted, normalised (case/space), clash blocks sign-up. Creator edits pending applications only (reason, applicant told). Suspend/reinstate by creator/admin: reason+date+source (free text), loses login, old codes keep earning. Branch = optional free text, instructor may change own. School proposal only at onboarding or change of school; change takes effect at once, each change recorded. Admin keeps all rights; admin creates content creators. LMS permission model (tbl_role/permission/role_permission/user_role, per-request DB check, RequirePermission), minus role_action bundles, role-management API, branch gate; tbl_user.role + its CHECK stay. FE changes to match BE shapes. Defaults assumed: contact_taken block; rejected application's new school never created; branch routes unregistered not deleted; no rate limit on public apply; question/test role checks stay in services.
+Open/out of scope: seeding (NTSA register not public), rate limiting, legal review, file retention, proof of school membership, invites/commission/payouts.
+
+## Approved Checklist
+A. Backend foundation
+1. go.mod MinIO client + services/storage.go (put/presign/remove, swap hooks, from LMS without tenant).
+2. db/common.go: encrypt p_instructor_licence_number, instructor_licence_number.
+3. services/identity_normalise.go (national ID, licence number).
+4. services/notice_service.go (hookable sender, notice texts).
+5. tests/testutil DB helper (OpenDB, rolled-back Tx, RepoPath).
+B. Permission model SQL (db/schema/rbac/)
+6. 350 tbl_role, 351 tbl_permission, 352 tbl_role_permission, 353 tbl_user_role, 400 constraints.
+7. 650 fnc_check_user_action, 651 fnc_get_user_session_state, 652 fnc_get_user_permissions, 653 spo_rbac_assign_role_to_user.
+8. 850 seed_rbac (4 roles, permission catalogue, role-permissions, backfill tbl_user_role; idempotent).
+C. Access layer
+9. services/rbac_service.go (GetUserSessionState, GetUserPermissions).
+10. utils/middleware.go: JWTWithRBACMiddleware (role+enabled from DB per request, 401 account_disabled), RequirePermission; keep JWTMiddleware/RequireRole.
+11. GET /api/auth/permissions (controller + route).
+12. Convert existing routes (mpesa admin -> payments.read_all/read_stuck, schools -> school permissions); routes.go uses new middleware.
+D. Instructor domain SQL
+13. school/353 tbl_school_edit.
+14. instructor/360-365 tables (application, file, edit, profile, status event, placement change) + 410 constraints.
+15. auth/654 spo_user_create_staff (also writes tbl_user_role).
+16. instructor/670-69x procedures (submit, add file, list, get, edit, approve, reject, instructor list/get, suspend, reinstate, change school, set branch, fnc_get_my_instructor); create/approve write tbl_user_role.
+17. school/663 spo_school_edit, 664 fnc_get_school_proposer, 665 fnc_list_school_instructor_contacts.
+18. Replace school/662 spo_school_merge (repoint instructor profiles + pending applications).
+19. Apply all SQL to garipro_referral in numeric order; rolled-back smoke script for every rule and the permission matrix.
+E. Models/services/controllers/routes
+20. models/instructor.go; services/instructor_errors.go.
+21. services: application_service, instructor_service, staff_user_service; school edit+merge changes in school_service.
+22. controllers: application, instructor, staff_user; school edit in school_controller.
+23. routes/instructor_routes.go (permission gates), update school_routes.go, unregister branch routes (no deletes).
+24. Go tests under tests/ (normalisers, validation, permission matrix via DB helper, notices via hook, mock storage); go build/vet/test.
+F. Frontend
+25. Fix types/school.ts + api/schoolService.ts to BE shapes; drop branch fns; add editSchool.
+26. api/http.ts multipart; api/permissionService.ts; hasPermission in AuthContext.
+27. types/instructor.ts, api/instructorService.ts, instructorErrors.ts.
+28. Components: ApplyForm, ApplicationsQueue, ApplicationDetail, InstructorsList, InstructorDetail, CreateInstructorDialog, MyPlacement, StaffUsers; update SchoolPicker, AddSchoolDialog, AdminSchools.
+29. Pages: /apply, /content-creator/{applications,instructors,schools}, /admin/{applications,instructors,users}, revised /instructor/school.
+30. menuItems.ts (permission driven), siteConfig.ts (public /apply), login page link.
+31. Node tests (school parsers, error classifiers, permission checks); tsc, lint, lint:css, test:api, build.
+G. Joint check
+32. Run BE+FE together, browser check (picker, apply, approve, reject, suspend -> next request refused, merge notice) with notices/storage mocked.
+33. Update activeContext/progress and referral repo memory file; commit nothing unless asked.
+
+## Standing instruction for EXECUTE (user, 2026-12-17): the code construct follows the LMS pattern end to end
+Applies to every checklist item above, both repos. Only the tenant parts of the LMS do not apply (referral is public schema only).
+- Layers: routes -> controllers -> services -> db. Controllers are thin package-level functions, services are package-level functions, no structs/receivers/DI, no New*() constructors. Pass *gin.Context straight through, never c.Request.Context().
+- DB: stored procedures/functions only, never raw SQL from Go; db.OrderedParam with p_ names; no schema alias beyond public. SQL first, then model, service, controller, route.
+- SQL naming: tbl_/spo_/fnc_, lowercase_underscores; files numbered 350 tables, 400 FK/constraints, 650+ functions, 850 seeds; IF NOT EXISTS / CREATE OR REPLACE; every table ends with date_created, last_updated (NOT NULL DEFAULT CURRENT_TIMESTAMP); GET functions return both; no destructive DDL without permission.
+- Models only in models/ (requests, results, responses); snake_case json tags; every handler answers models.APIResponse{Success, Data, Error, Message}; errors wrapped with fmt.Errorf("context: %w"); typed service errors mapped in one respond*Error helper (SQLSTATE P0404/P0403/P0409/P0422 + code word, as the LMS does).
+- Auth: JWT + RequirePermission("resource","action") per route; token generation in controllers only; services never import utils (use auth/).
+- Tests under tests/<package>/ as external packages, shared helpers in tests/testutil; no tests beside code; never reach the real M-Pesa gateway, real SMS or email.
+- Frontend follows amerxi/the existing referral frontend: pure service functions in src/api/ that never import each other, strict TypeScript no any, components as Name/index.tsx + CSS module with token variables, [ModuleName] console tags, existing ESLint/Stylelint rules.
+- Any place where a referral need cannot follow the LMS pattern: stop and return to PLAN, do not improvise.
+
+User clarification (2026-12-17): the referral system is SINGLE TENANT (GariPro itself). No tenants of any kind; schools are registry rows. Instruction files in both referral repos updated to say so. auth/caddy.go (tenant host routes) was copied as-is and stays unused; not removed.
+
+### Checklist addition (user "yes", 2026-12-17)
+H. 34. Remove the unused tenant-host Caddy client: delete auth/caddy.go and tests/auth/caddy_test.go; drop the word "Caddy" from the auth/ lines of the backend CLAUDE.md and .github/copilot-instructions.md; keep the CADDY_* keys in config/env.example.json and config/env.json (user asked for configs copied as is); then go build ./..., go vet ./..., go test ./tests/... Run it first among the backend items (before item 1) so later checks start clean.
+
+## DONE 2026-12-17: referral instructor onboarding checklist items 1-34 (EXECUTE; review not yet run)
+Items 1-12 (RBAC, storage, notices) by the backend agent, 13-24 (instructor SQL, services, routes, tests) by the instructor agent, 25-31 (frontend) by the frontend agent, 32 live check and 33 records by this session, 34 Caddy removal. Results and known gaps are in progress.md (2026-12-17). Both referral repos have uncommitted work on `dev`. Next: `/riper review` against the checklist above, then commits on request. Agent-noted contract choices: school_exists data.school_id, contact_taken data.field, no_change 422, "" branch_text clears, pending applications also block clashes, list order newest first.
+
+## Approved Checklist (2026-12-17, user "approve the checklist") -- referral review follow-ups
+Decisions: new permission `payments.resolve` (admin only) gates the M-Pesa resolve route; licence number stored UPPER CASE with spaces, hyphens and slashes removed (3-30 of A-Z0-9), national ID rule unchanged; Branches column removed from the schools table. Not included: Approve confirm step, sign-up rate limit, school seed. Review deviations 2-6 and 8 accepted by the user.
+A. Resolve permission (backend)
+1. db/schema/rbac/850-seed_rbac.sql: add payments.resolve, admin only, idempotent.
+2. routes/mpesa_routes.go: POST /:paymentId/resolve -> RequirePermission("payments","resolve"); fix comment.
+3. Update tests: tests/services/rbac_sql_test.go, rbac_service_test.go, tests/routes/school_routes_test.go (M-Pesa gates).
+4. Apply 850 to garipro_referral; rolled-back check: admin has it, content creator and instructor do not.
+B. Licence rule
+5. services/identity_normalise.go: NormalizeLicenceNumber = upper case, strip spaces, hyphens, slashes; ValidLicenceNumber 3-30 A-Z0-9; ValidateLicenceNumber message; national ID untouched.
+6. Update cases in tests/services/identity_normalise_test.go and instructor_validation_test.go.
+7. tests/services/instructor_sql_test.go and instructor_service_integration_test.go: RTL-90211 and "rtl 90211/" clash; stored value reads RTL90211.
+8. Frontend: licence validation and hint in src/utils/applicationForm.ts and src/components/instructors/ApplicationFields/index.tsx (+ node test if it covers licences).
+9. Read-only: confirm db/schema/instructor/672 clash function and 410 unique indexes need no change.
+C. Branches column
+10. Frontend AdminSchools.tsx: remove the Branches column (branch_count stays optional in the type).
+D. Contract document
+11. docs/instructor_api.md: payments.resolve; school_exists data.school_id; contact_taken data.field; no_change 422; DB validation codes -> 422 validation_failed with data.fields; reinstate takes reason + source; pending applications also block clashes; placement branch_text absent keeps (clears on school change), "" clears; lists newest first; licence rule.
+E. Checks
+12. Backend go build, go vet, REQUIRE_DB=1 go test ./tests/... (report PASS/SKIP/FAIL).
+13. Frontend tsc, lint, lint:css, test:api, build.
+F. Notice assertions
+14. Confirm the Go integration test asserts the reject and school-merge notices (contacts, reason/school names, no ID or licence number); add assertions if missing.
+G. Live follow-up check
+15. Run BE+FE (temp config copy with email/SMS off, local MinIO, throwaway OTP program): reject with reason; verify a school and apply to it via the picker; merge two schools (instructor moves, notice attempted in log); hyphenless licence -> 409 licence_taken; content creator 403 on resolve route, admin passes the gate (no real payment).
+16. Clean up: delete test rows, restore the two staff contacts, remove the throwaway program, stop the servers I started.
+H. Records
+17. Update activeContext.md and progress.md. Commit nothing.
+
+## Approved Checklist (2026-12-17, user "Approved") -- referral SchoolPicker: unmatched text becomes a proposal
+Decisions: county stays required (backend unchanged); near-matches do not block; minimum 2 characters; exact-name (case-insensitive) match in results auto-selects that school; all four forms change together via the shared component.
+1. SchoolPicker.tsx: one field; typed text (>=2 chars, nothing picked) sets newSchool.name automatically; County shown beneath; Town and School licence number under "More details"; keep debounced search and pick-list; exact-name auto-select; new hint text; drop "My school is not listed" / "Search for my school instead"; props unchanged.
+2. SchoolPicker.module.css: styles for the proposal fields, existing theme variables only.
+3. applicationForm.ts: reword the empty-school message ("Type your school's name and pick it, or add its county."); keep the other three forms' wording consistent.
+4. EditApplicationDialog, MyPlacement, PlacementDialog: read-only check that validation matches; edit only if a mismatch appears.
+5. Checks: tsc, lint, lint:css, test:api, build all clean.
+6. Live browser check: unmatched name + county submits a proposal; picked match sends no proposal; exact existing name auto-selects.
+7. Resume follow-up checklist items 15 (merge Alpha into Beta; Ann and application 135 move; notice in log), 16 (cleanup, restore users 2 and 3 contacts, stop servers), 17 (records).
+8. Update activeContext.md and progress.md. Commit nothing.
+No SQL, Go or API changes.
+EXECUTE progress (SchoolPicker checklist, 2026-12-17): items 1-5 DONE (SchoolPicker.tsx + .module.css, applicationForm.ts message; EditApplicationDialog/MyPlacement/PlacementDialog checked, no edit needed). tsc clean; lint 0 errors / same 7 old warnings; lint:css 0 errors / same 6; test:api 24/24; build ok. Next: item 6 live browser check, then 7 (merge check, cleanup, restore users 2 and 3), 8 (records). Noted gap, not in checklist: referral frontend has NO breadcrumb component (amerxi has components/common/Breadcrumb); needs PLAN.
+EXECUTE DONE (2026-12-17): SchoolPicker checklist items 1-8 and follow-up checklist items 15-17.
+Live check: unmatched text -> proposal (app 136 stored name+county, 201); partial text lists matches + county box; picking a match drops the proposal; exact name auto-selects; 1 char shows the school error. Merge Alpha->Beta through the admin Schools page: 200, instructor profile moved to Beta, pending application repointed, approved/rejected keep the old id by design, notice attempted for email and SMS (skipped, channels off in temp config). Earlier: resolve gate, hyphenless licence clash, reject, approve all passed.
+Cleanup: DB back to 3 users, 0 applications/schools/profiles; users 2 and 3 contacts restored; test OTPs after 14:00 removed; backend and Next servers stopped by PID; $TEMP scaffolding removed; no tmp_* dirs. Left: test objects in local MinIO bucket garipro-referral; nothing committed in either referral repo.
+Open for PLAN (user asks, not built): steps (wizard) experience for onboarding; breadcrumbs (referral frontend has none, amerxi has components/common/Breadcrumb).
+
+## Approved Checklist (2026-12-17, user "Approved") -- referral frontend: breadcrumb header on every page + onboarding steps wizard
+Defaults: /login gets no breadcrumb; /apply gets the wizard header with trail "Sign in > Apply as an instructor"; first crumb "Home" -> ROLE_HOME[role]; steps: Your details, Where you teach, Documents, Review; review shows national ID in full; staff CreateInstructorDialog unchanged.
+1. Add common/Breadcrumb (index.tsx + Breadcrumb.module.css) copied from amerxi; verify every var(--) exists in referral tokens, else nearest token and record.
+2. PageShell renders Breadcrumb as the header: title, subtitle->description, actions->trailing, new optional trail prop; Home crumb from useAuth + ROLE_HOME; drop old heading styles; check mobile menu button.
+3. Helper for the role's list page (e.g. staffListPath(role, 'applications')).
+4. trail on ApplicationDetail (Applications), InstructorDetail (Instructors), TestRunner (Practice tests), QuestionForm (Questions); check the other 13 PageShell users.
+5. Copy common/Wizard from amerxi (index.ts, Stepper.tsx/.css, WizardShell.tsx/.css, useLeaveGuard.tsx, useWizardSteps.ts); token check as item 1.
+6. ApplicationFields optional section prop (details|school|documents); no prop = all sections (CreateInstructorDialog unchanged).
+7. applicationForm.ts: step-to-fields map, validateStep(draft, step) reusing validateDraft, field-to-step lookup for server errors.
+8. ApplicationReview component (+CSS): details, school (existing or "New school: name, county"), branch, file names, Edit links.
+9. Rewrite ApplyForm to WizardShell + useWizardSteps; keep submit, error mapping, success screen; server error jumps to the step of the first bad field; Cancel -> /login; leave guard.
+10. If test:api can load src/utils, test validateStep and field-to-step; else skip and record.
+11. tsc, lint, lint:css, test:api, build all clean.
+12. Live browser check at 1300 and 390 px: full wizard, server-error jump, leave dialog, Home crumb, detail parent crumb; temp config with email/SMS off; stop servers by PID.
+13. Cleanup test rows and scaffolding, restore users 2 and 3, update activeContext.md and progress.md; commit nothing.
+No backend/SQL/API changes.
+PLAN INPUT (user, 2026-12-17, not yet planned): instructor sign-up should not be open to the public; an instructor comes in through a referral. Referrer = another instructor, or staff create the instructor directly. Open: link vs code, expiry/single use, school fixed or chosen, commission for instructor referrals. Needs /riper plan (backend + frontend).
+PLAN INPUT (user): referred instructor gets a one-time link (not a typed code).
+PLAN INPUT (user, settled): two ways in only. (1) An instructor self-onboards when they receive a one-time referral link (sent by an existing instructor or by staff); the link is checked against the referred person's email/phone and ID before the sign-up opens. (2) Staff create the instructor directly through the backend/staff screens (as today). No open public /apply. Also asked: ID type as an LOV (National ID, Passport, ...) and document file types as an LOV (LMS pattern). Also found: wizard header overflows on 390px (Next/Cancel off-screen).
+EXECUTE DONE (2026-12-17): breadcrumb header + onboarding wizard checklist 1-13. Item 10 skipped (applicationForm.ts uses the @/ alias; node test harness cannot load it). Live check: wizard desktop all pass (validation per step, review, Edit keeps data, leave dialog, send 201, duplicate licence 409 jumps to details); signed-in headers pass (admin /admin/schools Home>Schools + Add school action; cc applications list and detail trail Home>Applications>Application from X; phone width header ok, menu button clear).
+DEFECTS FOUND (not fixed, need PLAN): (1) wizard header 609px wide at 390px: Next/Cancel/Send off-screen and stepper clipped (copied amerxi WizardShell); (2) detail parent crumb "Applications" is a link to the same URL, so clicking it does not close the open detail (detail is list-page state); InstructorDetail has the same pattern. Also: user 2/3 otp_locked_until cleared during cleanup (was set by test logins).
+Cleanup: DB 3 users, 0 applications/files/profiles/schools, users 2/3 emails restored, test OTPs removed, servers stopped by PID, $TEMP scaffolding and helper removed, no tmp_* dirs. MinIO test objects left in garipro-referral bucket. Nothing committed.
+PLAN SCOPE (user, 2026-12-17): the next PLAN covers ALL of: (a) referral-only instructor sign-up: one-time link, sent by an existing instructor or staff, validated against the referred person's email/phone and ID; staff can still create instructors directly; no open public /apply; (b) ID type as an LOV (National ID, Passport, ...); (c) document file types as an LOV (LMS pattern); (d) DEFECT 1: wizard header off-screen Next/Cancel/Send and clipped stepper at 390px; (e) DEFECT 2: parent crumb on in-page detail (Applications / Instructors) does not close the open detail; (f) sign-up form has no side menu (already true in the app; mock updated).
+
+## Approved Checklist (2026-12-17, user "Approved, no password login") -- referral-only instructor sign-up, ID-type + document-type LOVs, wizard phone fix, parent-crumb fix
+EXPLICIT PERMISSIONS GIVEN: (1) drop CHECK chk_instructor_application_file_kind (validation moves into the procedure, reads the LOV); all other SQL additive. (2) add APP_BASE_URL to config/env.example.json ONLY (never read/edit config/env.json). DECISION: OTP-only login stays; no password login.
+Defaults: links last 7 days, single use; max 20 open referrals per instructor; 5 wrong tries lock the link for good; apply token 30 min; link sent to the referred person by email+SMS (referrer never sees it); admin only edits the LOVs; seeds: identification_documents = National ID, Passport, Alien ID (pattern in lov_metadata), application_documents = id_front,id_back,licence,photo (label, mandatory, image_only, max_bytes, formats); match key for duplicates stays the number only (id_type_id stored); contact check accepts either contact the referrer entered; APP_BASE_URL default http://localhost:3611 in development else https://referral.garipro.com; no commission for instructor referrals (referrer recorded only); sign-up form has no side menu.
+Contract
+1. Extend docs/instructor_api.md: endpoints, permissions, error codes (referral_required, link_invalid, referral_mismatch, referral_locked, already_instructor, referral_limit), LOV endpoints.
+Backend, LOVs
+2. [DONE] Check how SQL files are loaded; register new files.
+3. [DONE] db/schema/lov/: 366 tbl_core_lov_type, 367 tbl_core_lov, 411 constraints, 688 fnc_get_lovs_by_type_name, 689 spo_lov_create, 690 spo_lov_update, 851 seed (both types).
+4. [DONE] db/schema/instructor/413: ADD COLUMN IF NOT EXISTS id_type_id on application and profile, backfill National ID; in 410 replace the file-kind CHECK with DROP CONSTRAINT IF EXISTS.
+5. [DONE] Procedures 673, 675, 676 read document kinds and mandatory set from the LOV.
+6. [DONE] models/lov.go, services/lov_service.go, controllers/lov_controller.go, routes/lov_routes.go; register in routes/routes.go. GET /api/lov/:type public; admin create/update behind lov.manage.
+7. [DONE] services/identity_normalise.go ValidateIdentity(typeCode, value) from the type pattern; use in services/instructor_validation.go.
+8. [DONE] services/storage.go and application validation read per-kind rules (image-only, size, formats) from the LOV.
+Backend, referral
+9. [DONE] db/schema/referral/: 368 tbl_instructor_referral, 412 constraints, 691 create (20-open cap, already-an-instructor check), 692 verify (match, attempts, lock, expiry), 693 list, 694 revoke.
+10. [DONE] 675 takes optional p_referral_id and marks the referral used in the same transaction.
+11. [DONE] rbac 850 seed: referrals.create (instructor, creator, admin), referrals.read_own (instructor), referrals.read_all + referrals.revoke (creator, admin), lov.manage (admin); idempotent.
+12. [DONE] auth/referral_token.go: token generation, hash, apply token.
+13. [DONE] models/referral.go, services/referral_service.go, services/referral_errors.go, controllers/referral_controller.go, routes/referral_routes.go; register.
+14. [DONE] SendReferralNotice in services/notice_service.go; read APP_BASE_URL; key in config/env.example.json only.
+15. [DONE] SubmitInstructorApplication requires the apply token; ID, type and verified contact fixed from the referral; 403 referral_required without; staff create unchanged.
+Backend tests and checks
+16. [DONE] Tests under tests/: referral procedures (create, cap, verify, attempts, lock, expiry, single use), LOV reads + lov.manage gate, submit gate and fixed fields, route permissions; update existing sign-up tests to use a token or the staff path.
+17. [DONE] go build, go vet, REQUIRE_DB=1 go test ./tests/... with 0 skips, 0 failures.
+Frontend
+18. [DONE] src/types/lov.ts, src/types/referral.ts, src/api/lovService.ts, referralService.ts, referralErrors.ts; node tests for the error classifier.
+19. [DONE] ApplicationFields and CreateInstructorDialog use ID type select and document upload fields from the LOVs; review step matches.
+20. [DONE] Wizard step "Confirm it's you", closed /apply page, apply-token handling; ID, type and contact read-only after verification.
+21. [DONE] Referral pages /instructor/referrals, /admin/referrals, /content-creator/referrals, create-referral dialog, "Referrals" menu items (PERMISSION_MENU); change login page link text.
+22. [DONE] Defect 1: WizardShell.module.css and Stepper.module.css stack under 640px (circles only plus current label; Back/Cancel/Next on their own row; no large right padding).
+23. [DONE] Defect 2: Breadcrumb item optional onClick; wire in ApplicationDetail and InstructorDetail via the existing back handler.
+24. [DONE] tsc, lint, lint:css, test:api, build all clean.
+Live check and cleanup
+25. Live check on temp config with email/SMS off: create referral as instructor and as staff; verify wrong ID and right one; lock after five wrong tries; submit via link; reuse fails; /apply without link; staff-create an instructor; phone layout at 390 and 360; parent crumb closes detail.
+26. Cleanup test rows, scaffolding, servers by PID; restore users 2 and 3; update activeContext.md and progress.md; commit nothing.
+Execution note: write item 1 first, then a backend agent and a frontend agent in parallel against that contract (code writers on sonnet).
+
+## PLAN INPUT (2026-12-17, recorded during EXECUTE; not yet planned or approved)
+Two additions the user asked to put in the next plan. Do not implement until `/riper plan` and approval.
+1. Referral link token generated in PL/pgSQL (pgcrypto gen_random_bytes) inside spo_referral_create, store only a hash, return the plain token once to Go for the notice. Open point: the HMAC key (JWT_SECRET_KEY) lives in Go, so use a DB-side pepper or plain SHA-256 of the 256-bit token. Apply token stays in Go. Currently in Go: auth/referral_token.go, 691, 692. Revisit after the backend agent reports.
+2. Counties as a list of values (type `counties`), seeded with the 47 LMS counties (codes 001-047, names from lms db/seed/public/870-seed_ntsa_lovs.sql, metadata {display_name, sort_order}), edited with lov.manage. School and application county stored as the county code and validated as an enabled county (LMS error `invalid_county`). Touches: school and application SQL, school picker and proposed-school form, validation, docs/instructor_api.md, mockup.
+Verify rule confirmed by user: self-onboarding matches email+ID or phone+ID.
+
+## PLAN DRAFT (2026-12-17, awaiting approval) - follow-ups to referral sign-up
+User said "remove old procedures" (answers the old-submit question): drop the old 14-argument spo_instructor_application_submit. Same logic covers the old overloads of spo_referral_create (p_token_hash) and fnc_referral_verify (hash argument) that a signature change would leave behind. Destructive DDL scope is ONLY: DROP PROCEDURE/FUNCTION IF EXISTS on those three old signatures. Still open: county stored as code (recommended) - not yet answered; checklist not yet approved.
+Checklist as drafted in chat: 1 contract doc; 2 counties seed (47, LMS codes 001-047); 3-4 token made in SQL (gen_random_bytes, SHA-256, OUT p_token; verify takes plain token); 5 county validation in 654/663/675 (invalid_county 22023); 6 county_name in JSON fns; 7 limit=0 means no limit; 8 Go cleanup (drop token funcs, redact p_token, errors); 9 tests; 10 apply SQL + build/vet/test; 11 frontend county selects; 12 referral contacts read-only; 13 frontend checks; 14 mockup; 15 live check; 16 cleanup. New item 5b: DROP the three old signatures after the new ones are applied.
+
+## Approved Checklist (2026-12-17, user "Approved, store the county code") - referral follow-ups
+Permissions: additive SQL, plus ONLY these drops: DROP PROCEDURE/FUNCTION IF EXISTS on the old 14-arg spo_instructor_application_submit, the old spo_referral_create (p_token_hash) and the old fnc_referral_verify (hash arg). County stored as the code (001-047).
+Backend (sonnet agent): 
+1 [DONE] docs/instructor_api.md: counties type, county_name, invalid_county, plain-token notes (token never in a response).
+2 [DONE] lov/851: counties type + 47 values (codes 001-047, names from lms db/seed/public/870-seed_ntsa_lovs.sql), idempotent.
+3 [DONE] referral/691: generate token in SQL (gen_random_bytes(32), base64url 43 chars), store SHA-256 hex, OUT p_token; remove p_token_hash.
+4 [DONE] referral/692: take plain p_token, hash in SQL.
+5 [DONE] school/654, 663, instructor/675: validate county code against enabled counties list; raise invalid_county 22023.
+5b [DONE] After new versions apply, DROP the three old signatures (above); 675 drops the staff-only wrapper.
+6 [DONE] county_name in fnc_school_json, school search (filter by code), 670, 671.
+7 [DONE] fnc_list_* and Go list callers: limit 0 = no limit.
+8 [DONE] Go: remove GenerateReferralToken/HashReferralToken(WithSecret); update referral_service.go; redact p_token in db/helpers.go; add invalid_county to school_errors.go and instructor_errors.go; drop county_too_long checks.
+9 [DONE] Tests: SQL token tests, county tests (valid, disabled, unknown, renamed keeps working), update school/application tests to codes.
+10 [DONE] Apply SQL to dev DB in order; go build, go vet, REQUIRE_DB=1 go test ./tests/... 0 skips 0 fails; gofmt only the 2 old files.
+Frontend (sonnet agent):
+11 [DONE] County becomes a select from the counties LOV (name shown, code sent) in SchoolPicker, AddSchoolDialog, EditSchoolDialog, AdminSchools, ApplicationFields, ApplicationReview, ApplicationDetail, EditApplicationDialog, PlacementDialog, MyPlacement; update types, applicationForm.ts, schoolErrors; remove county length checks.
+12 [DONE] Referral contacts read-only for every contact the referral carries; applicant fills only the missing one.
+13 [DONE] tsc, lint (0 errors), lint:css, test:api, build clean.
+Me:
+14 Update mockup (county select, confirmed contacts read-only).
+15 Live check on temp config, email/SMS off: referral as instructor and staff, wrong/right ID, lock after 5, submit and reuse link fails, /apply without link, staff-create, phone layout 390/360, parent crumb, county select and bad county refused.
+16 Cleanup rows, scaffolding, servers by PID; restore users 2 and 3; update activeContext/progress; commit nothing.
+
+## INSTRUCTION CHANGE (2026-12-17, user): Playwright/live browser checks move to REVIEW and run only when called for.
+Item 15 of the referral follow-ups checklist (live check) is therefore NOT run in EXECUTE; it becomes the REVIEW live-check list, run only when the user asks. Item 16 cleanup applies only if a live run happened (plus the final records update). Saved as memory feedback_playwright_in_review.md.
+
+## REVIEW ACCEPTED (2026-12-17, user "Accept the review")
+Referral follow-ups checklist (items 1-14, 5b) accepted with the 8 listed deviations. Checklist cleared: nothing in-flight. Item 15 (live Playwright check) not run; runs only in REVIEW when the user asks. Nothing committed in either referral repo. Next work (not planned): school seed (on hold), prod MinIO bucket, commission ledger and payouts, proof of school membership, spec legal/accountant/B2C/refund items.
+
+## PLAN DRAFT 2026-12-17 (user /riper plan): two frontend defects from the live check
+Repo: garipro-referral-frontend only. (A) ReferralsList asks for "my referrals" before permissions load, so a content creator gets 403s. Cause: AuthContext has no "permissions loaded" flag; permissions is [] until getMyPermissions returns. Plan: add `permissionsReady` to AuthContext (true once the list for the current user has loaded or failed), and ReferralsList makes no request until it is true. (B) Stepper has no aria-current="step": add it to the active step's row/column element. Static checks only (tsc, lint, lint:css, test:api, build); live recheck is REVIEW on request. Awaiting approval; no checklist recorded yet.
+
+## Approved Checklist (2026-12-17, user "ok") - referral frontend defects
+1. AuthContext.tsx: add `permissionsReady: boolean` to the context type.
+2. AuthContext.tsx: on a failed permission load, record an empty list for the user so the flag turns true.
+3. AuthContext.tsx: `permissionsReady` = signed in and the loaded list belongs to that user; add to the memoised value and deps.
+4. ReferralsList/index.tsx: read `permissionsReady` from useAuth.
+5. ReferralsList/index.tsx: list fetch returns an empty page without a request while not ready; add it to the deps.
+6. ReferralsList/index.tsx: table counts as loading while not ready.
+7. Wizard/Stepper.tsx: `aria-current="step"` on the active step's row/column element only.
+8. Run tsc --noEmit, eslint, lint:css, npm run test:api, npm run build in the frontend; fix only what these changes caused.
+9. Update progress.md and activeContext.md; no commit, no live check unless asked.
+Status: approved, waiting for `/riper execute`.
+Status 2026-12-17: checklist items 1-9 done; pending REVIEW on user command.
+REVIEW ACCEPTED 2026-12-17 (user): referral frontend defects checklist cleared. Uncommitted in garipro-referral-frontend (3 files). No task in flight.
