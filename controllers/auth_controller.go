@@ -89,3 +89,17 @@ func VerifyOTP(ctx *gin.Context) {
 		Data:    models.AuthTokenResponse{Token: token, User: *user},
 	})
 }
+
+// GetMyPermissions answers the role and the permission names of the signed-in user. Both come from
+// the database (JWTWithRBACMiddleware sets the role from it).
+func GetMyPermissions(ctx *gin.Context) {
+	permissions, err := services.GetUserPermissions(ctx, ctx.GetUint("user_id"))
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Error: "Failed to load permissions", Message: err.Error()})
+		return
+	}
+	ctx.JSON(http.StatusOK, models.APIResponse{
+		Success: true,
+		Data:    models.PermissionsResponse{Role: ctx.GetString("role"), Permissions: permissions},
+	})
+}

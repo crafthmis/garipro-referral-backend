@@ -394,8 +394,8 @@ func LogDatabaseError(ctx context.Context, operation string, err error, params m
 }
 
 // redactedLogParams are parameter names whose values never reach the logs (document storage keys
-// and file names identify a person's file).
-var redactedLogParams = map[string]bool{"p_storage_key": true, "p_file_name": true, ParamEncryptionKey: true, ParamEncryptionIV: true}
+// and file names identify a person's file; the one-time referral link token).
+var redactedLogParams = map[string]bool{"p_storage_key": true, "p_files": true, "p_file_name": true, "p_token": true, ParamEncryptionKey: true, ParamEncryptionIV: true}
 
 // redactLoggedParams returns params with the redactedLogParams values replaced by "[redacted]".
 // The input map is not changed; it is returned as is when nothing needs redacting.

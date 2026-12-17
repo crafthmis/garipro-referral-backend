@@ -17,12 +17,16 @@ func SetupRouter(router *gin.Engine) *gin.Engine {
 
 	api := router.Group("/api")
 
-	// Auth routes are public (no JWT middleware).
-	RegisterAuthRoutes(api)
+	// OTP auth routes are public; GET /auth/permissions needs a signed-in user.
+	RegisterAuthRoutes(api, utils.JWTWithRBACMiddleware())
 
 	// Protected routes
-	RegisterMpesaRoutes(api, utils.JWTMiddleware(), utils.RequireRole("admin"))
+	RegisterMpesaRoutes(api, utils.JWTWithRBACMiddleware())
 	RegisterQuestionRoutes(api, utils.JWTMiddleware())
+	RegisterSchoolRoutes(api, utils.JWTWithRBACMiddleware())
+	RegisterInstructorRoutes(api, utils.JWTWithRBACMiddleware())
+	RegisterReferralRoutes(api, utils.JWTWithRBACMiddleware())
+	RegisterLOVRoutes(api, utils.JWTWithRBACMiddleware())
 
 	return router
 }

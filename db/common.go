@@ -34,6 +34,16 @@ var EncryptionConfig = struct {
 		"otp_code":             true,
 		"p_national_id_number": true,
 		"national_id_number":   true,
+		// Instructor licence number (not p_licence_number, which the school procedures use for the
+		// school licence): deterministic ciphertext, normalised in Go before it is encrypted.
+		"p_instructor_licence_number": true,
+		"instructor_licence_number":   true,
+		// Search tests of the staff lists (instructor applications and instructors): exact values compared
+		// as ciphertext, never sent in the clear.
+		"p_q_email":              true,
+		"p_q_phone":              true,
+		"p_q_national_id_number": true,
+		"p_q_licence_number":     true,
 		// Document ID number of a user (2026-11-20): stored as deterministic ciphertext (unique per school, compared as
 		// ciphertext); trimmed, upper cased and checked against its type pattern in Go BEFORE it is encrypted.
 		"p_document_id_number": true,
