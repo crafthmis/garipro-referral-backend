@@ -1,0 +1,4 @@
+*.exe
+config/env.json
+secrets/
+.env
