@@ -30,7 +30,7 @@ func TestApplyToken(t *testing.T) {
 	if err != nil || id != 42 {
 		t.Fatalf("valid token: %d %v", id, err)
 	}
-	if _, err := auth.ParseApplyTokenWithSecret(refSecret, tok, now.Add(auth.ApplyTokenTTL+time.Second)); err == nil {
+	if _, err := auth.ParseApplyTokenWithSecret(refSecret, tok, now.Add(auth.ApplyTokenTTL()+time.Second)); err == nil {
 		t.Error("an expired token was accepted")
 	}
 	if _, err := auth.ParseApplyTokenWithSecret(refSecret+"x", tok, now); err == nil {
@@ -58,7 +58,7 @@ func TestApplyToken(t *testing.T) {
 	if id, err := auth.ParseApplyToken(env, now); err != nil || id != 7 {
 		t.Errorf("env token: %d %v", id, err)
 	}
-	if auth.ApplyTokenTTL != 30*time.Minute || auth.ReferralLinkTTL != 7*24*time.Hour || auth.ReferralMaxAttempts != 5 {
+	if auth.ApplyTokenTTL() != 30*time.Minute || auth.ReferralLinkTTL != 7*24*time.Hour || auth.ReferralMaxAttempts != 5 {
 		t.Error("the referral constants changed")
 	}
 }

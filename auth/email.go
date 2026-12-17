@@ -47,7 +47,7 @@ func SendEmail(to, subject, body string) error {
 func OTPEmailBody(firstName, code string) string {
 	return fmt.Sprintf(
 		"Hi %s,\n\nYour verification code is: %s\n\nThis code expires in %d minutes.\n\nDo not share this code with anyone.\n\n%s",
-		firstName, code, int(OTPTTL.Minutes()), os.Getenv("EMAIL_FROM_NAME"),
+		firstName, code, int(OTPTTL().Minutes()), os.Getenv("EMAIL_FROM_NAME"),
 	)
 }
 

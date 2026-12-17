@@ -249,7 +249,7 @@ func VerifyReferral(ctx *gin.Context, req models.VerifyReferralRequest) (*models
 	}
 	return &models.VerifyReferralResult{
 		ApplyToken:       apply,
-		ExpiresInSeconds: int(auth.ApplyTokenTTL.Seconds()),
+		ExpiresInSeconds: int(auth.ApplyTokenTTL().Seconds()),
 		Prefill: models.ReferralPrefill{FirstName: row.FirstName, Email: row.Email, Phone: row.Phone,
 			IDType: row.IDType, IDNumber: row.NationalIDNumber},
 	}, nil

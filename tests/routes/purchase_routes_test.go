@@ -85,6 +85,31 @@ func TestStudentRegisterIsRateLimited(t *testing.T) {
 	}
 }
 
+// The limit is a setting: with RATE_LIMIT_STUDENT_REGISTER_MAX=3 the 4th request in the window is refused.
+func TestStudentRegisterRateLimitFollowsSetting(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	t.Setenv("RATE_LIMIT_STUDENT_REGISTER_MAX", "3")
+	t.Setenv("RATE_LIMIT_STUDENT_REGISTER_WINDOW_SECONDS", "120")
+	r := gin.New()
+	routes.RegisterPurchaseRoutes(r.Group("/api"), utils.JWTWithRBACMiddleware())
+	for i := 1; i <= 4; i++ {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/students/register", strings.NewReader(""))
+		req.RemoteAddr = "10.9.9.7:4000"
+		r.ServeHTTP(w, req)
+		want := http.StatusBadRequest
+		if i == 4 {
+			want = http.StatusTooManyRequests
+		}
+		if w.Code != want {
+			t.Fatalf("request %d: %d, want %d", i, w.Code, want)
+		}
+		if i == 4 && w.Header().Get("Retry-After") != "120" {
+			t.Fatalf("Retry-After %q, want the 120 second window", w.Header().Get("Retry-After"))
+		}
+	}
+}
+
 func cleanupRoutePurchases(conn *sql.DB) {
 	users := `(SELECT usr_id FROM public.tbl_user WHERE first_name LIKE 'PurRoute%')`
 	for _, s := range []string{

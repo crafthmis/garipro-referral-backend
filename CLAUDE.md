@@ -13,6 +13,7 @@ The rules most often broken:
 - **Pass `*gin.Context` directly** controller to service to db. Never `c.Request.Context()`.
 - **Package-level functions everywhere.** No structs, receivers, DI or `New*()` constructors in controllers or services.
 - **SQL first**, then models, service, controller, route, tests.
+- **Tunable numbers are config.** Rate limits, lifetimes, attempt caps, timeouts and page limits are env keys read with `config.EnvInt` at use time, with a default and an entry in `config/env.example.json`; never a new hard-coded `const` (see Config and environment).
 - **Every route behind `utils.RequirePermission`**; every handler answers `models.APIResponse`.
 
 Safety rules:

@@ -15,13 +15,8 @@ import (
 
 // R0 one-time-code rules (GP-SPEC-001). The values are sent to the SQL functions as parameters so
 // Go is the single source of the numbers.
-const (
-	OTPCodeLength      = 6
-	OTPTTL             = 5 * time.Minute
-	OTPMaxAttempts     = 5
-	OTPLockDuration    = 15 * time.Minute
-	OTPMaxSendsPerHour = 5
-)
+// The other values (lifetime, attempts, lock, sends per hour) are settings in settings.go.
+const OTPCodeLength = 6
 
 // GenerateOTP returns a uniformly random 6-digit code from crypto/rand. There is no fixed or
 // development code in any mode.
@@ -66,7 +61,7 @@ func ValidOTPFormat(s string) bool {
 }
 
 // OTPExpiresAt is when a code created at now stops being valid.
-func OTPExpiresAt(now time.Time) time.Time { return now.Add(OTPTTL) }
+func OTPExpiresAt(now time.Time) time.Time { return now.Add(OTPTTL()) }
 
 // IsOTPExpired reports whether a code with the given expiry can no longer be used at now.
 func IsOTPExpired(expiresAt, now time.Time) bool { return !now.Before(expiresAt) }
@@ -74,7 +69,7 @@ func IsOTPExpired(expiresAt, now time.Time) bool { return !now.Before(expiresAt)
 // OTPAttemptState gives the attempts left and whether the lock applies after the given number
 // of wrong tries on one code (the same rule fnc_verify_otp applies in SQL).
 func OTPAttemptState(wrongTries int) (attemptsLeft int, locked bool) {
-	left := OTPMaxAttempts - wrongTries
+	left := OTPMaxAttempts() - wrongTries
 	if left <= 0 {
 		return 0, true
 	}
@@ -82,4 +77,4 @@ func OTPAttemptState(wrongTries int) (attemptsLeft int, locked bool) {
 }
 
 // OTPSendAllowed reports whether another code may be sent after sendsInLastHour sends.
-func OTPSendAllowed(sendsInLastHour int) bool { return sendsInLastHour < OTPMaxSendsPerHour }
+func OTPSendAllowed(sendsInLastHour int) bool { return sendsInLastHour < OTPMaxSendsPerHour() }

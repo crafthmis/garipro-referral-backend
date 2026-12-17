@@ -94,8 +94,8 @@ func SendOTP(ctx *gin.Context, req models.SendOTPRequest) error {
 	params := []db.OrderedParam{
 		{Name: "p_usr_id", Value: user.UserID},
 		{Name: "p_code_hash", Value: hash},
-		{Name: "p_ttl_seconds", Value: int(auth.OTPTTL.Seconds())},
-		{Name: "p_max_sends_per_hour", Value: auth.OTPMaxSendsPerHour},
+		{Name: "p_ttl_seconds", Value: int(auth.OTPTTL().Seconds())},
+		{Name: "p_max_sends_per_hour", Value: auth.OTPMaxSendsPerHour()},
 	}
 	var res otpCreateResult
 	options := db.ResponseOption{ReturnType: db.ReturnTypeJSON}
@@ -143,8 +143,8 @@ func VerifyOTP(ctx *gin.Context, req models.VerifyOTPRequest) (*UserAuthRecord, 
 	params := []db.OrderedParam{
 		{Name: "p_usr_id", Value: user.UserID},
 		{Name: "p_code_hash", Value: hash},
-		{Name: "p_max_attempts", Value: auth.OTPMaxAttempts},
-		{Name: "p_lock_seconds", Value: int(auth.OTPLockDuration.Seconds())},
+		{Name: "p_max_attempts", Value: auth.OTPMaxAttempts()},
+		{Name: "p_lock_seconds", Value: int(auth.OTPLockDuration().Seconds())},
 	}
 	var res otpVerifyResult
 	options := db.ResponseOption{ReturnType: db.ReturnTypeJSON}

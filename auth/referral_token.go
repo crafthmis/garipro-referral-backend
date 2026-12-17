@@ -17,7 +17,6 @@ import (
 // token that binds the referral id; the sign-up form must carry it.
 const (
 	ReferralLinkTTL      = 7 * 24 * time.Hour
-	ApplyTokenTTL        = 30 * time.Minute
 	ReferralMaxAttempts  = 5
 	referralTokenLength  = 43 // base64url of 32 bytes, unpadded
 	applyTokenVersion    = "v1"
@@ -60,7 +59,7 @@ func applySignature(secret string, referralID uint, expires int64) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
-// IssueApplyToken returns a signed token binding the referral id, valid for ApplyTokenTTL from now.
+// IssueApplyToken returns a signed token binding the referral id, valid for ApplyTokenTTL() from now.
 func IssueApplyToken(referralID uint, now time.Time) (string, error) {
 	secret, err := referralSecret()
 	if err != nil {
@@ -71,7 +70,7 @@ func IssueApplyToken(referralID uint, now time.Time) (string, error) {
 
 // IssueApplyTokenWithSecret is IssueApplyToken with an explicit key.
 func IssueApplyTokenWithSecret(secret string, referralID uint, now time.Time) string {
-	expires := now.Add(ApplyTokenTTL).Unix()
+	expires := now.Add(ApplyTokenTTL()).Unix()
 	return strings.Join([]string{applyTokenVersion, strconv.FormatUint(uint64(referralID), 10),
 		strconv.FormatInt(expires, 10), applySignature(secret, referralID, expires)}, ".")
 }

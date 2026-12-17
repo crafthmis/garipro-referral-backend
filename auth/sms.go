@@ -47,7 +47,7 @@ func SendSMS(phone, message string) error {
 
 // OTPSMSMessage builds the SMS body for a one-time code.
 func OTPSMSMessage(code string) string {
-	return fmt.Sprintf("Your GariPro verification code is: %s. Valid for %d minutes. Do not share.", code, int(OTPTTL.Minutes()))
+	return fmt.Sprintf("Your GariPro verification code is: %s. Valid for %d minutes. Do not share.", code, int(OTPTTL().Minutes()))
 }
 
 // SendOTPSMS sends a one-time code by SMS.

@@ -48,7 +48,7 @@ func TestOTPRules(t *testing.T) {
 	if left, locked := auth.OTPAttemptState(5); left != 0 || !locked {
 		t.Fatal("5 wrong tries lock")
 	}
-	if auth.OTPLockDuration != 15*time.Minute || !auth.OTPSendAllowed(4) || auth.OTPSendAllowed(5) {
+	if auth.OTPLockDuration() != 15*time.Minute || !auth.OTPSendAllowed(4) || auth.OTPSendAllowed(5) {
 		t.Fatal("lock 15 minutes, 5 sends per hour")
 	}
 	for _, bad := range []string{"", "12345", "1234567", "12a456", "１２３４５６"} {
