@@ -96,3 +96,9 @@ REVIEW ACCEPTED 2026-12-18 (user), R4 frontend pages, four deviations accepted. 
 
 ## 2026-12-18 R3 review
 Checklist 1-11 verified line by line; 249 tests pass, build/vet clean. Not committed.
+
+## 2026-12-18 R3 invites frontend executed
+73 node tests pass, tsc clean, build ok. Not committed, no live check.
+
+## 2026-12-18 R3 invites frontend review
+Checklist 1-11 verified; build routes confirmed. Not committed, no live check.

@@ -348,3 +348,18 @@ User: "Can we change we have the payout period configurable" (R4 payouts run wee
 
 ## Completed Checklist (R3 student invites, backend) 2026-12-18 - review accepted, not committed
 Items 1-11 done; 4 deviations accepted; 249 tests pass. Nothing in flight. Next on user command: commit/push, payout period plan, R3 frontend, R3b, R5.
+
+## PLAN DRAFT 2026-12-18 (user /riper plan): R3 invites frontend
+Frontend repo only. Replace the /instructor/invites placeholder with a list (status tabs, cancel) and an Invite a student dialog (link shown once with copy and WhatsApp); admin /admin/invites list (invites.read_all); /register?invite=code verifies the code and shows a banner with first name and category; types, invite service, errors classifier, node tests, menu entry. No checklist recorded until approved; full draft is in the chat reply.
+
+## Approved Checklist (2026-12-18, user "Approved, start with /riper execute") -- R3 invites frontend (garipro-referral-frontend only)
+Decisions: instructor /instructor/invites (status tabs, cancel with confirm, Invite a student dialog; link shown once with Copy and WhatsApp), admin read-only /admin/invites (invites.read_all, instructor column), /register?invite=code verifies once and shows banner + first name prefill + same-phone hint (failure = one generic notice, form still works). Next enabled only on a full page of 25 (count = rows returned). Admin menu via PERMISSION_MENU. Static checks only; no commit.
+1 src/types/invite.ts. 2 src/api/inviteService.ts (createInvite, listMyInvites, cancelInvite, listInvites, verifyInvite; writes never retried, verify public, once). 3 src/api/inviteErrors.ts. 4 node tests inviteErrors + inviteService. 5 components/invites/CreateInviteDialog (+CSS). 6 components/invites/InvitesList (+CSS), one component both roles. 7 pages instructor/invites (replace placeholder) and admin/invites. 8 menuItems.ts admin Invites (invites.read_all). 9 StudentRegisterForm ?invite handling. 10 tsc, eslint, lint:css, test:api, next build --webpack. 11 progress.md, activeContext.md; no commit, no live check.
+
+## EXECUTED 2026-12-18: R3 invites frontend checklist items 1-11 (frontend repo, uncommitted)
+tsc clean, 73 node tests (was 62), lint 0 errors / 7 old warnings, lint:css 0 errors, next build ok. Notes: Notice has no info tone (success/warning used); pagination total computed in InvitesList; register page wrapped in Suspense. Next: /riper review on user command.
+
+## REVIEW 2026-12-18: R3 invites frontend. Verdict: matches plan with 5 noted deviations (no info Notice tone, computed pagination total, admin view hides create/cancel, Suspense on register page, WhatsApp wording). tsc clean, 73 tests, lint:css 0 errors, build lists /admin/invites, /instructor/invites, /register. Awaiting accept.
+
+## Completed Checklist (R3 invites frontend) 2026-12-18 - review accepted, not committed
+Items 1-11 done; 5 deviations accepted; 73 node tests, tsc and build pass. Nothing in flight. Next on user command: commit/push the frontend, live check, payout period plan, R3b, R5.
