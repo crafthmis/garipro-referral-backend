@@ -330,3 +330,21 @@ tsc, node tests (62), next build pass. Next: /riper review on user command; a li
 
 ## Completed Checklist (R4 frontend pages) 2026-12-18 - review accepted, not committed
 Items 1-14 done; tsc, 62 node tests, next build pass. Nothing in flight. Next on user command: commit/push the frontend, live check, R3, R3b, R5.
+
+## PLAN DRAFT 2026-12-18 (user /riper plan): R3 student invites, backend only
+Spec (sections 01, 10, 28, 29): one-time 10-char code sent by SMS with a link, hash stored, 7 days, one live invite per phone+category, first conversion owns the category, self-invite refused, cancel frees the phone, daily invite limit (value not given). Draft: attribute a purchase by matching the student's account phone and category to an active invite (no code needed at purchase); public verify endpoint prefills the sign-up page; invites for instructors only (creators come with R3b). No checklist recorded until approved; full draft is in the chat reply.
+
+## Approved Checklist (2026-12-18, user "Approved, start with /riper execute") -- R3 student invites (backend only)
+Decisions: tbl_student_invite (code hash only, student phone encrypted, status active/used/cancelled, expired derived from expires_at); attribution at purchase start by matching the signed-in student's account phone + category to an active invite (no code at purchase), stamping purchase.referrer_usr_id, invite_id, school_id; mark_paid marks the invite used; failed payment leaves it active; public verify endpoint (rate limited) returns first name + category only; instructors only (creators in R3b); no licence-expiry check (no column); list shows name + masked phone. Defaults: INVITE_DAILY_MAX 30, INVITE_EXPIRY_DAYS 7, RATE_LIMIT_INVITE_VERIFY_MAX 20 / _WINDOW_SECONDS 60. Permissions invites.create + invites.read_own (instructor), invites.read_all (admin): 35 -> 38.
+1 docs/invite_api.md. 2 db/schema/public/invite/350 table + 400 constraints, billing/353 alter purchase (invite_id, school_id) + 402 FK. 3 rbac 850 three permissions. 4 procedures/functions from 650 in invite folder (spo_invite_create, spo_invite_cancel, fnc_invite_verify, fnc_get_my_invites, fnc_get_invites; each write calls spo_audit_log_write, ids only). 5 replace spo_purchase_start and spo_purchase_mark_paid (same signatures). 6 auth/invite.go (GenerateInviteCode, HashInviteCode, ValidInviteCodeFormat); db/common.go student_phone/p_student_phone. 7 models/invite.go, services/invite_service.go, invite_errors.go (SMS on create, failure never fails creation, link returned once). 8 controllers/invite_controller.go, routes/invite_routes.go, routes.go. 9 env keys in env.example.json only. 10 tests (SQL rolled back incl. conversion writes R4 commission; service/route no real SMS; RBAC 38; env keys; encryption). 11 apply SQL in order, go build, go vet, REQUIRE_DB=1 go test ./tests/... (baseline 206), memory bank, commit nothing.
+
+## PLAN INPUT (2026-12-18, recorded during R3 EXECUTE; not yet planned or approved)
+User: "Can we change we have the payout period configurable" (R4 payouts run weekly on Friday today; the day, hour and period would become settings). Needs /riper plan after R3.
+
+## EXECUTED 2026-12-18: R3 student invites checklist items 1-11 (backend, uncommitted)
+249 tests pass. Next: /riper review on user command; then the payout period plan (PLAN INPUT above), R3 frontend, R3b, R5.
+
+## REVIEW 2026-12-18: R3 student invites (backend). Verdict: matches plan with 4 noted deviations (unknown list status 422, school must be status verified, agent choices where contract silent, admin passes gates via seed). Build, vet clean; 249 tests pass. Awaiting accept.
+
+## Completed Checklist (R3 student invites, backend) 2026-12-18 - review accepted, not committed
+Items 1-11 done; 4 deviations accepted; 249 tests pass. Nothing in flight. Next on user command: commit/push, payout period plan, R3 frontend, R3b, R5.

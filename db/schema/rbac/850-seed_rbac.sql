@@ -41,7 +41,10 @@ INSERT INTO public.tbl_permission (name, resource, action, description) VALUES
     ('commissions.read_all',            'commissions',  'read_all',                'Read every commission'),
     ('payouts.read_all',                'payouts',      'read_all',                'Read payout batches and payout details'),
     ('payouts.manage',                  'payouts',      'manage',                  'Verify payout details, mark payouts, pause payouts'),
-    ('purchases.refund',                'purchases',    'refund',                  'Refund a paid purchase')
+    ('purchases.refund',                'purchases',    'refund',                  'Refund a paid purchase'),
+    ('invites.create',                  'invites',      'create',                  'Invite a student and cancel your own invites'),
+    ('invites.read_own',                'invites',      'read_own',                'Read your own student invites'),
+    ('invites.read_all',                'invites',      'read_all',                'Read every student invite')
 ON CONFLICT (name) DO NOTHING;
 
 -- admin holds every permission in the catalogue.
@@ -71,7 +74,8 @@ FROM public.tbl_role r
 JOIN public.tbl_permission p ON p.name IN (
     'instructors.read_own', 'instructors.change_own_school', 'instructors.change_own_branch',
     'referrals.create', 'referrals.read_own',
-    'commissions.read_own', 'payout_details.manage_own')
+    'commissions.read_own', 'payout_details.manage_own',
+    'invites.create', 'invites.read_own')
 WHERE r.name = 'instructor'
 ON CONFLICT (role_id, prm_id) DO NOTHING;
 

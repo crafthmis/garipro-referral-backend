@@ -15,7 +15,7 @@ var creatorPermissions = []string{
 }
 
 var instructorPermissions = []string{"instructors.read_own", "instructors.change_own_school", "instructors.change_own_branch",
-	"referrals.create", "referrals.read_own", "commissions.read_own", "payout_details.manage_own"}
+	"referrals.create", "referrals.read_own", "commissions.read_own", "payout_details.manage_own", "invites.create", "invites.read_own"}
 
 var studentPermissions = []string{"purchases.create", "purchases.read_own"}
 
@@ -32,9 +32,9 @@ func TestRBACSeedAndChecks(t *testing.T) {
 	if total < 20 {
 		t.Fatalf("catalogue has %d permissions", total)
 	}
-	// R4 added six permissions: the catalogue went from 29 to 35.
-	if total != 35 {
-		t.Fatalf("catalogue has %d permissions, want 35", total)
+	// R4 added six permissions (29 to 35), R3 added three more (35 to 38).
+	if total != 38 {
+		t.Fatalf("catalogue has %d permissions, want 38", total)
 	}
 
 	rows, err := f.Tx.QueryContext(f.Ctx, `SELECT name FROM public.tbl_permission`)
@@ -103,6 +103,19 @@ func TestRBACSeedAndChecks(t *testing.T) {
 	for _, n := range staffOnly {
 		if f.BoolRow(check, instructor, n) || f.BoolRow(check, creator, n) {
 			t.Errorf("instructor or content_creator allowed %s", n)
+		}
+	}
+	// R3: the instructor creates and reads their own invites, the admin reads them all (and holds every permission);
+	// a student and a content creator hold none of the three.
+	for _, n := range []string{"invites.create", "invites.read_own", "invites.read_all"} {
+		if !f.BoolRow(check, admin, n) {
+			t.Errorf("admin denied %s", n)
+		}
+		if f.BoolRow(check, student, n) || f.BoolRow(check, creator, n) {
+			t.Errorf("student or content_creator allowed %s", n)
+		}
+		if got, want := f.BoolRow(check, instructor, n), n != "invites.read_all"; got != want {
+			t.Errorf("instructor %s = %v, want %v", n, got, want)
 		}
 	}
 	if f.BoolRow(check, 0, "schools.create") || f.BoolRow(check, -1, "schools.create") {

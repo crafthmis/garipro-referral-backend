@@ -71,6 +71,10 @@ var EncryptionConfig = struct {
 		"p_kra_pin":            true,
 		"kra_pin":              true,
 		"previous_mpesa_phone": true,
+		// Student invites (R3): the invited student's phone is deterministic ciphertext (the same form as the
+		// account phone, so the purchase attribution compares it), in the procedure params and the function results.
+		"p_student_phone": true,
+		"student_phone":   true,
 	},
 
 	FunctionEncryptedFields: map[string]map[string]bool{
