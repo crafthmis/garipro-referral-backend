@@ -63,3 +63,7 @@ func MapCommissionDBError(err error) error {
 	}
 	return MapInstructorDBError(err)
 }
+
+func payoutScheduleInvalid(code, message string) *InstructorError {
+	return instructorError(http.StatusUnprocessableEntity, code, message, nil)
+}

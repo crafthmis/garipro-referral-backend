@@ -102,3 +102,9 @@ Checklist 1-11 verified line by line; 249 tests pass, build/vet clean. Not commi
 
 ## 2026-12-18 R3 invites frontend review
 Checklist 1-11 verified; build routes confirmed. Not committed, no live check.
+
+## 2026-12-18 payout schedule executed
+Backend 259 tests, frontend 73 node tests; not committed, no live check.
+
+## 2026-12-18 payout period review
+Checklist 1-14 verified. Not committed.

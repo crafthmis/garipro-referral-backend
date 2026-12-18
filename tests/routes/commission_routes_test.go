@@ -40,6 +40,8 @@ var commissionRouteTable = []commissionRoute{
 	{"POST", "/api/payouts/999999999/mark-failed", `{"reason":"no funds"}`, "payouts.manage", "/api/payouts/:id/mark-failed", 404, "payout_not_found"},
 	{"GET", "/api/payouts/pause", "", "payouts.read_all", "", 200, ""},
 	{"PUT", "/api/payouts/pause", "{}", "payouts.manage", "", 400, ""},
+	{"GET", "/api/payouts/schedule", "", "payouts.read_all", "", 200, ""},
+	{"PUT", "/api/payouts/schedule", "{}", "payouts.manage", "", 400, ""},
 	{"POST", "/api/purchases/999999999/refund", `{"reason":"customer asked"}`, "purchases.refund", "/api/purchases/:id/refund", 404, "purchase_not_found"},
 }
 
@@ -80,7 +82,7 @@ func TestCommissionRoutesRegisteredAndGuarded(t *testing.T) {
 		}
 	}
 	// The fixed paths sit beside the :id routes without clashing.
-	for _, want := range []string{"GET /api/payouts/pause", "PUT /api/payouts/pause", "GET /api/payouts/batches", "POST /api/payouts/:id/mark-paid"} {
+	for _, want := range []string{"GET /api/payouts/pause", "PUT /api/payouts/pause", "GET /api/payouts/schedule", "PUT /api/payouts/schedule", "GET /api/payouts/batches", "POST /api/payouts/:id/mark-paid"} {
 		if !registered[want] {
 			t.Errorf("route missing: %s", want)
 		}
@@ -309,6 +311,9 @@ func TestCommissionRouteValidation(t *testing.T) {
 		{"PUT", "/api/payouts/pause", `{"paused":"yes"}`},
 		{"PUT", "/api/payouts/pause", `{"paused":null}`},
 		{"PUT", "/api/payouts/pause", `not json`},
+		{"PUT", "/api/payouts/schedule", `{}`},
+		{"PUT", "/api/payouts/schedule", `{"period":5}`},
+		{"PUT", "/api/payouts/schedule", `not json`},
 		{"GET", "/api/commissions?limit=-1", ``},
 		{"GET", "/api/commissions?offset=-1", ``},
 		{"GET", "/api/commissions?user_id=abc", ``},

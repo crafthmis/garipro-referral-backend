@@ -7,7 +7,7 @@ import (
 )
 
 // RegisterCommissionRoutes registers the commissions, payout details and payouts (R4). Every route needs a
-// signed-in user and a permission; /payouts/pause and /payouts/batches are fixed paths, registered beside the
+// signed-in user and a permission; /payouts/pause, /payouts/schedule and /payouts/batches are fixed paths, registered beside the
 // ":id" routes of a different prefix so they never clash.
 func RegisterCommissionRoutes(rg *gin.RouterGroup, authMW gin.HandlerFunc) {
 	// Earner
@@ -26,4 +26,6 @@ func RegisterCommissionRoutes(rg *gin.RouterGroup, authMW gin.HandlerFunc) {
 	rg.POST("/payouts/:id/mark-failed", authMW, utils.RequirePermission("payouts", "manage"), controllers.MarkPayoutFailed)
 	rg.GET("/payouts/pause", authMW, utils.RequirePermission("payouts", "read_all"), controllers.GetPayoutsPaused)
 	rg.PUT("/payouts/pause", authMW, utils.RequirePermission("payouts", "manage"), controllers.SetPayoutsPaused)
+	rg.GET("/payouts/schedule", authMW, utils.RequirePermission("payouts", "read_all"), controllers.GetPayoutSchedule)
+	rg.PUT("/payouts/schedule", authMW, utils.RequirePermission("payouts", "manage"), controllers.SetPayoutSchedule)
 }

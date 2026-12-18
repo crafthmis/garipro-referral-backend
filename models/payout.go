@@ -161,3 +161,20 @@ type PayoutBatchBuildResult struct {
 	TotalGross    float64 `json:"total_gross"`
 	TotalWHT      float64 `json:"total_wht"`
 }
+
+// PayoutSchedule answers GET and PUT /payouts/schedule: when the payout batch runs. Hour is the PAYOUT_BATCH_HOUR
+// env key (Nairobi time); NextRunDate is YYYY-MM-DD.
+type PayoutSchedule struct {
+	Period      string `json:"period"`
+	Weekday     int    `json:"weekday"`
+	MonthDay    int    `json:"month_day"`
+	Hour        int    `json:"hour"`
+	NextRunDate string `json:"next_run_date"`
+}
+
+// PayoutScheduleRequest is the body of PUT /payouts/schedule. A missing weekday or month day keeps the stored value.
+type PayoutScheduleRequest struct {
+	Period   string `json:"period" binding:"required"`
+	Weekday  *int   `json:"weekday"`
+	MonthDay *int   `json:"month_day"`
+}

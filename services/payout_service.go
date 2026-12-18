@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log"
 	"regexp"
@@ -29,7 +30,7 @@ const (
 	defaultPayoutSpikeSalesDay   = 20
 	defaultPayoutNumberHoldHours = 72
 
-	// settingPayoutsPaused is the key of the switch that stops the Friday batch.
+	// settingPayoutsPaused is the key of the switch that stops the payout batch.
 	settingPayoutsPaused = "payouts_paused"
 
 	payoutReferenceMin = 3
@@ -275,7 +276,7 @@ func payoutAction(ctx *gin.Context, procedure string, params []db.OrderedParam, 
 	return fmt.Errorf("failed to %s: unexpected answer %q", what, row.Reason)
 }
 
-// GetPayoutsPaused reports whether the Friday batch is switched off.
+// GetPayoutsPaused reports whether the payout batch is switched off.
 func GetPayoutsPaused(ctx context.Context) (bool, error) {
 	var raw sql.NullString
 	params := []db.OrderedParam{{Name: "p_key", Value: settingPayoutsPaused}}
@@ -285,7 +286,7 @@ func GetPayoutsPaused(ctx context.Context) (bool, error) {
 	return raw.Valid && strings.EqualFold(strings.TrimSpace(raw.String), "true"), nil
 }
 
-// SetPayoutsPaused switches the Friday batch off (true) or on (false) and returns the new state (staff).
+// SetPayoutsPaused switches the payout batch off (true) or on (false) and returns the new state (staff).
 func SetPayoutsPaused(ctx *gin.Context, actorID uint, paused bool) (bool, error) {
 	value := "false"
 	if paused {
@@ -332,4 +333,76 @@ func BuildPayoutBatch(ctx context.Context, fridayDate time.Time) (*models.Payout
 		log.Printf("[payout-batch] %s: payouts are switched off, nothing built", date)
 	}
 	return &out, nil
+}
+
+// payoutScheduleRow is the database answer of fnc_get_payout_schedule.
+type payoutScheduleRow struct {
+	Period      string `json:"period"`
+	Weekday     int    `json:"weekday"`
+	MonthDay    int    `json:"month_day"`
+	NextRunDate string `json:"next_run_date"`
+}
+
+// readPayoutSchedule reads the schedule and the next run date counted from today in Nairobi.
+func readPayoutSchedule(ctx context.Context) (*models.PayoutSchedule, error) {
+	today := time.Now().In(nairobiLocation()).Format("2006-01-02")
+	var raw sql.NullString
+	params := []db.OrderedParam{{Name: "p_today", Value: today}}
+	if err := db.CallFunctionWithOptions(ctx, "fnc_get_payout_schedule", params, &raw, db.ResponseOption{ReturnType: db.ReturnTypeScalar}); err != nil {
+		return nil, err
+	}
+	var row payoutScheduleRow
+	if !raw.Valid || json.Unmarshal([]byte(raw.String), &row) != nil {
+		return nil, fmt.Errorf("fnc_get_payout_schedule returned no readable answer")
+	}
+	return &models.PayoutSchedule{
+		Period:      row.Period,
+		Weekday:     row.Weekday,
+		MonthDay:    row.MonthDay,
+		Hour:        config.EnvInt(envPayoutBatchHour, defaultPayoutBatchHour),
+		NextRunDate: row.NextRunDate,
+	}, nil
+}
+
+// GetPayoutSchedule returns the payout schedule with the next run date (staff).
+func GetPayoutSchedule(ctx *gin.Context) (*models.PayoutSchedule, error) {
+	out, err := readPayoutSchedule(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the payout schedule: %w", err)
+	}
+	return out, nil
+}
+
+// SetPayoutSchedule saves the payout schedule and returns the new one (staff). The database checks the values.
+func SetPayoutSchedule(ctx *gin.Context, actorID uint, req models.PayoutScheduleRequest) (*models.PayoutSchedule, error) {
+	params := []db.OrderedParam{
+		{Name: "p_period", Value: strings.TrimSpace(req.Period)},
+		{Name: "p_weekday", Value: nullableInt(req.Weekday)},
+		{Name: "p_month_day", Value: nullableInt(req.MonthDay)},
+		{Name: "p_actor_id", Value: int64(actorID)},
+	}
+	var row models.PayoutActionRow
+	if err := callJSONResultProcedure(ctx, "spo_payout_schedule_set", params, &row); err != nil {
+		return nil, fmt.Errorf("failed to save the payout schedule: %w", MapCommissionDBError(err))
+	}
+	if !row.OK {
+		switch row.Reason {
+		case "period_invalid":
+			return nil, payoutScheduleInvalid("period_invalid", "The period must be weekly, fortnightly or monthly")
+		case "weekday_invalid":
+			return nil, payoutScheduleInvalid("weekday_invalid", "The weekday must be 1 (Monday) to 7 (Sunday)")
+		case "month_day_invalid":
+			return nil, payoutScheduleInvalid("month_day_invalid", "The day of the month must be 1 to 28")
+		}
+		return nil, fmt.Errorf("failed to save the payout schedule: unexpected answer %q", row.Reason)
+	}
+	return GetPayoutSchedule(ctx)
+}
+
+// nullableInt is nil (SQL NULL, keep the stored value) or the number.
+func nullableInt(v *int) interface{} {
+	if v == nil {
+		return nil
+	}
+	return *v
 }

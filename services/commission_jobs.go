@@ -100,23 +100,25 @@ func nairobiLocation() *time.Location {
 	return time.FixedZone("EAT", 3*60*60)
 }
 
-// payoutBatchDue reports whether the Friday batch is due at now: it is Friday in Nairobi and the hour is at or
-// after PAYOUT_BATCH_HOUR. It returns that Friday's date.
-func payoutBatchDue(now time.Time) (time.Time, bool) {
+// PayoutRunDue reports whether the payout batch is due at now: nextRun (the next_run_date of the schedule,
+// YYYY-MM-DD) is today in Nairobi and the hour is at or after PAYOUT_BATCH_HOUR. It returns today's date.
+func PayoutRunDue(now time.Time, nextRun string) (time.Time, bool) {
 	local := now.In(nairobiLocation())
-	if local.Weekday() != time.Friday || local.Hour() < config.EnvInt(envPayoutBatchHour, defaultPayoutBatchHour) {
+	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+	if nextRun != today.Format("2006-01-02") || local.Hour() < config.EnvInt(envPayoutBatchHour, defaultPayoutBatchHour) {
 		return time.Time{}, false
 	}
-	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC), true
+	return today, true
 }
 
-// StartPayoutBatch builds the Friday payout batch, at startup and then every COMMISSION_JOB_INTERVAL_SECONDS,
-// until ctx is cancelled. It builds only on a Friday in Nairobi at or after PAYOUT_BATCH_HOUR; the procedure
-// is idempotent per Friday date, so the later wake-ups change nothing. Blocking: launch it in its own
+// StartPayoutBatch builds the payout batch, at startup and then every COMMISSION_JOB_INTERVAL_SECONDS, until
+// ctx is cancelled. The schedule (period, weekday, month day) is read from the database on every wake-up; it
+// builds only when the next run date is today in Nairobi and the hour is at or after PAYOUT_BATCH_HOUR. The
+// procedure is idempotent per run date, so the later wake-ups change nothing. Blocking: launch it in its own
 // goroutine.
 func StartPayoutBatch(ctx context.Context) {
 	interval := commissionJobInterval()
-	log.Printf("[payout-batch] started (interval %s, from hour %d on Fridays, Nairobi time)", interval,
+	log.Printf("[payout-batch] started (interval %s, from hour %d on the scheduled day, Nairobi time)", interval,
 		config.EnvInt(envPayoutBatchHour, defaultPayoutBatchHour))
 	runPayoutBatchJob(ctx)
 	ticker := time.NewTicker(interval)
@@ -133,7 +135,13 @@ func StartPayoutBatch(ctx context.Context) {
 }
 
 func runPayoutBatchJob(ctx context.Context) {
-	friday, due := payoutBatchDue(time.Now())
+	now := time.Now()
+	schedule, err := readPayoutSchedule(ctx)
+	if err != nil {
+		log.Printf("[payout-batch] schedule not read: %v", err)
+		return
+	}
+	runDate, due := PayoutRunDue(now, schedule.NextRunDate)
 	if !due {
 		return
 	}
@@ -146,12 +154,12 @@ func runPayoutBatchJob(ctx context.Context) {
 		return
 	}
 	defer releaseAdvisoryLock(ctx, conn, payoutBatchLockKey)
-	out, err := BuildPayoutBatch(ctx, friday)
+	out, err := BuildPayoutBatch(ctx, runDate)
 	if err != nil {
 		log.Printf("[payout-batch] %v", err)
 		return
 	}
 	if out.Status != "exists" {
-		log.Printf("[payout-batch] %s: %s (%d payout(s), %d held back)", friday.Format("2006-01-02"), out.Status, out.PayoutCount, out.HeldBackCount)
+		log.Printf("[payout-batch] %s: %s (%d payout(s), %d held back)", runDate.Format("2006-01-02"), out.Status, out.PayoutCount, out.HeldBackCount)
 	}
 }

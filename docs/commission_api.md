@@ -128,3 +128,35 @@ Every write procedure calls `spo_audit_log_write` with ids only: `commission_wri
 - `services/commission_errors.go`: typed errors mapped in one `RespondCommissionError`, same style as `purchase_errors.go`.
 - `services/commission_jobs.go`: `StartCommissionSweep(ctx)`, `StartPayoutBatch(ctx)`, `SetPayoutAlertSender(fn) (restore func())`.
 - Controllers `commission_controller.go`, `payout_controller.go`; routes `routes/commission_routes.go` (`RegisterCommissionRoutes`) and the refund route in `routes/purchase_routes.go`.
+
+## Payout schedule (configurable period)
+
+The batch no longer runs only on Fridays. An admin sets the schedule on `/admin/payouts`; it is stored in `tbl_setting` and read by the job every run, so a change applies from the next run with no restart. Past batches are never changed, and rows that are not due simply wait for the next batch. `tbl_payout_batch.friday_date` keeps its name and now means the **run date** of the batch (the API field `friday_date` likewise); `PAYOUT_WEEKLY_CAP_KES` keeps its name and is the cap **per batch**.
+
+Settings (seeded with the old behaviour):
+
+| Key | Values | Default |
+|---|---|---|
+| `payout_period` | `weekly`, `fortnightly`, `monthly` | `weekly` |
+| `payout_weekday` | 1 to 7 (Monday to Sunday), used by weekly and fortnightly | 5 (Friday) |
+| `payout_month_day` | 1 to 28, used by monthly | 1 |
+
+The hour stays the env key `PAYOUT_BATCH_HOUR` (Nairobi time).
+
+Next run date, computed in SQL from a given date `p_today` (the Nairobi date): the first date `D >= p_today` for which no batch exists, and which matches the period: weekly, the weekday of `D` is `payout_weekday`; fortnightly, the same and `D` is at least 14 days after the latest existing batch date (no latest batch means no extra condition); monthly, the day of the month of `D` is `payout_month_day`. The job builds a batch only when `next_run_date` equals today in Nairobi and the hour is reached; a day missed while the server was down is not caught up (as before). The one-batch-per-date rule of `spo_payout_batch_build` still stops duplicates.
+
+### Routes
+
+`GET /api/payouts/schedule` (`payouts.read_all`) answers `{ period, weekday, month_day, hour, next_run_date }` (`next_run_date` as `YYYY-MM-DD`, `hour` from the env key).
+
+`PUT /api/payouts/schedule` (`payouts.manage`) body `{ "period": "fortnightly", "weekday": 5, "month_day": 1 }`. `period` is required. `weekday` is required when the period is `weekly` or `fortnightly`, `month_day` when it is `monthly`; the other value may be left out and then stays as stored. Answers the same shape as GET. Errors: 422 `period_invalid`, 422 `weekday_invalid`, 422 `month_day_invalid`, 400 for a malformed body.
+
+### SQL
+
+- `db/schema/public/commission/852-seed_payout_schedule.sql`: the three settings rows, idempotent (`ON CONFLICT DO NOTHING`).
+- `667-fnc_get_payout_schedule.sql`: `fnc_get_payout_schedule(p_today DATE) RETURNS jsonb` = `{period, weekday, month_day, next_run_date}`; missing rows fall back to the defaults.
+- `668-spo_payout_schedule_set.sql`: `spo_payout_schedule_set(IN p_period VARCHAR, IN p_weekday INTEGER, IN p_month_day INTEGER, IN p_actor_id INTEGER, OUT p_result jsonb)` -> `{ok: true}` or `{ok: false, reason: 'period_invalid'|'weekday_invalid'|'month_day_invalid'}`; NULL weekday or month day keeps the stored value; writes the settings and one audit row `payout_schedule_set` (ids and values only).
+
+### Go
+
+`models.PayoutSchedule`, `models.PayoutScheduleRequest`; `services.GetPayoutSchedule(ctx)`, `services.SetPayoutSchedule(ctx, actorID, req)`; the job uses `fnc_get_payout_schedule` for the due check.

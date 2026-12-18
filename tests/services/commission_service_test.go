@@ -820,7 +820,7 @@ func TestCommissionJobSettings(t *testing.T) {
 	}
 	t.Setenv("COMMISSION_JOB_INTERVAL_SECONDS", "")
 	for _, c := range []struct{ value, want string }{
-		{"", "from hour 6 on Fridays"}, {"0", "from hour 6 on Fridays"}, {"-1", "from hour 6 on Fridays"}, {"x", "from hour 6 on Fridays"}, {"9", "from hour 9 on Fridays"},
+		{"", "from hour 6 on the scheduled day"}, {"0", "from hour 6 on the scheduled day"}, {"-1", "from hour 6 on the scheduled day"}, {"x", "from hour 6 on the scheduled day"}, {"9", "from hour 9 on the scheduled day"},
 	} {
 		t.Setenv("PAYOUT_BATCH_HOUR", c.value)
 		if out := captured(services.StartPayoutBatch); !strings.Contains(out, c.want) {

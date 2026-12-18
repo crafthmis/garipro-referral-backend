@@ -363,3 +363,20 @@ tsc clean, 73 node tests (was 62), lint 0 errors / 7 old warnings, lint:css 0 er
 
 ## Completed Checklist (R3 invites frontend) 2026-12-18 - review accepted, not committed
 Items 1-11 done; 5 deviations accepted; 73 node tests, tsc and build pass. Nothing in flight. Next on user command: commit/push the frontend, live check, payout period plan, R3b, R5.
+
+## PLAN DRAFT 2026-12-18 (user /riper plan): configurable payout period
+User answers: schedule set on an admin screen (tbl_setting, applies from next run, no restart); periods weekly, fortnightly, monthly. Settings payout_period, payout_weekday (1-7), payout_month_day (1-28); hour stays env PAYOUT_BATCH_HOUR; tbl_payout_batch.friday_date column kept (additive only), meaning the run date; wording Friday -> payout day in UI/docs. Fortnightly = chosen weekday and no batch in the last 13 days. Cap key name kept, applies per batch. No checklist recorded until approved; full draft is in the chat reply.
+
+## Approved Checklist (2026-12-18, user "Approved, start with /riper execute") -- configurable payout period (both repos)
+Decisions: schedule in tbl_setting (payout_period weekly|fortnightly|monthly default weekly, payout_weekday 1-7 default 5, payout_month_day 1-28 default 1), edited on /admin/payouts, applies from next run; hour stays env PAYOUT_BATCH_HOUR; tbl_payout_batch.friday_date kept (= run date); cap key name kept, per batch; routes GET/PUT /api/payouts/schedule (payouts.read_all / payouts.manage, no new permissions); Friday wording -> payout day.
+Backend: 1 docs/commission_api.md. 2 commission/852 seed. 3 commission/667 fnc_get_payout_schedule + 668 spo_payout_schedule_set (reasons period_invalid, weekday_invalid, month_day_invalid; audit). 4 models/payout.go. 5 payout_service.go Get/SetPayoutSchedule + commission_errors.go. 6 commission_jobs.go due check reads schedule. 7 controller + routes. 8 tests. 9 apply SQL, go build, vet, REQUIRE_DB=1 go test (baseline 249).
+Frontend: 10 types/payout.ts + payoutService.ts. 11 commissionErrors.ts wording + node tests. 12 payouts/SchedulePanel in BatchesList; Friday wording -> payout day. 13 tsc, eslint, lint:css, test:api, build.
+Records: 14 progress.md, activeContext.md; no commit, no live check.
+
+## EXECUTED 2026-12-18: configurable payout period checklist items 1-14 (both repos, uncommitted)
+Backend 259 tests pass (was 249), build/vet clean; frontend tsc clean, 73 node tests, lint 7 old warnings, build ok. Agent choices: weekday/month_day optional (NULL keeps stored) vs doc says required; audit row resource setting, null id; SchedulePanel own payouts.manage check, Save disabled when unchanged; pause panel split into its own Panel; column key renamed to payoutDay. Next: /riper review on user command.
+
+## REVIEW 2026-12-18: configurable payout period. Verdict: matches plan with 7 noted deviations (optional weekday/month_day, audit row shape, SchedulePanel own permission check, Save disabled when unchanged, pause panel split + column key rename, old Friday wording left in main.go startup line and SQL/Go comments, no live check). 259 backend tests, 73 frontend tests, build lists /admin/payouts. Awaiting accept.
+
+## Completed Checklist (configurable payout period) 2026-12-18 - review accepted, not committed
+Items 1-14 done; 7 deviations accepted; backend 259 tests, frontend 73. Nothing in flight. Open small follow-up: old Friday wording in cmd/server/main.go startup line and SQL/Go comments. Next on user command: commit/push both repos, live check, R3b, R5.

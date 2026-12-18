@@ -206,3 +206,32 @@ func SetPayoutsPaused(ctx *gin.Context) {
 	}
 	ctx.JSON(http.StatusOK, models.APIResponse{Success: true, Data: models.PayoutsPausedResponse{Paused: paused}})
 }
+
+// GetPayoutSchedule GET /api/payouts/schedule (payouts.read_all): data { period, weekday, month_day, hour, next_run_date }.
+func GetPayoutSchedule(ctx *gin.Context) {
+	out, err := services.GetPayoutSchedule(ctx)
+	if err != nil {
+		RespondCommissionError(ctx, err, "Failed to read the payout schedule")
+		return
+	}
+	ctx.JSON(http.StatusOK, models.APIResponse{Success: true, Data: out})
+}
+
+// SetPayoutSchedule PUT /api/payouts/schedule (payouts.manage): body { period, weekday, month_day }, answers the schedule.
+func SetPayoutSchedule(ctx *gin.Context) {
+	actorID, ok := questionCaller(ctx)
+	if !ok {
+		return
+	}
+	var req models.PayoutScheduleRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		instructorBadBody(ctx, err)
+		return
+	}
+	out, err := services.SetPayoutSchedule(ctx, actorID, req)
+	if err != nil {
+		RespondCommissionError(ctx, err, "Failed to save the payout schedule")
+		return
+	}
+	ctx.JSON(http.StatusOK, models.APIResponse{Success: true, Data: out})
+}
