@@ -1,4 +1,4 @@
 PROJECT_PHASE: DEVELOPMENT
 RIPER_MODE: NONE
 LAST_UPDATED: 2026-12-18
-CURRENT_TASK: none; R4 backend review accepted, uncommitted
+CURRENT_TASK: none; R4 frontend review accepted, uncommitted

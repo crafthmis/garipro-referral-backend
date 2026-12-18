@@ -317,3 +317,16 @@ All items done; 206 tests pass. Next: /riper review on user command. Then the us
 
 ## Completed Checklist (R4 commission ledger and payouts, backend) 2026-12-18 - review accepted, not committed
 Checklist items 1-18 done; 206 tests pass. Nothing in flight. Next on user command: commit/push, R4 frontend plan, R3 invites, R3b, R5 B2C.
+
+## PLAN DRAFT 2026-12-18 (user /riper plan): R4 frontend pages
+Earner page "Earnings" (/instructor/earnings, /content-creator/earnings: payout details panel, totals, commissions table); admin /admin/commissions, /admin/payout-details (verify), /admin/payouts (batches, pause switch) and /admin/payouts/[id] (mark paid/failed, WHT schedule CSV); refund button on AdminPurchases. No checklist recorded until approved; full draft is in the chat reply.
+
+## Approved Checklist (2026-12-18, user "Approved, start with /riper execute") -- R4 frontend pages (garipro-referral-frontend only)
+Decisions: one Earnings page per earner role (payout details panel + totals + commissions table); CSV of the WHT schedule built in the browser; refund button on paid rows of /admin/purchases. Area guard already follows roleForPath, so no guard change is needed.
+1 src/types/commission.ts, payout.ts. 2 src/api/commissionService.ts (getMyCommissions, getCommissions, refundPurchase). 3 src/api/payoutService.ts (11 functions, writes never retried). 4 src/api/commissionErrors.ts. 5 src/utils/whtCsv.ts. 6 node tests (services, classifier, CSV). 7 components/earnings/PayoutDetailsPanel + Earnings + pages instructor/earnings, content-creator/earnings. 8 payouts/CommissionsAdmin + admin/commissions. 9 payouts/PayoutDetailsAdmin + admin/payout-details. 10 payouts/BatchesList (pause switch with confirm) + admin/payouts. 11 payouts/BatchDetail (mark paid/failed dialogs, WHT schedule, CSV) + admin/payouts/[id]. 12 PurchasesTable row-actions prop + purchases/RefundDialog, used by AdminPurchases for paid rows. 13 menuItems.ts permission entries (Earnings commissions.read_own; Commissions commissions.read_all; Payouts and Payout details payouts.read_all). 14 tsc, lint, next build (webpack), node tests; no live check; update progress.md and activeContext.md; commit nothing.
+
+## EXECUTED 2026-12-18: R4 frontend checklist items 1-14 (frontend repo, uncommitted)
+tsc, node tests (62), next build pass. Next: /riper review on user command; a live check of the admin pages needs an admin sign-in.
+
+## Completed Checklist (R4 frontend pages) 2026-12-18 - review accepted, not committed
+Items 1-14 done; tsc, 62 node tests, next build pass. Nothing in flight. Next on user command: commit/push the frontend, live check, R3, R3b, R5.
