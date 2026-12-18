@@ -301,3 +301,19 @@ Decisions: key OTP_TEST_CODE (default empty = off) honoured only when GO_ENV is 
 
 ## Completed Checklist (guarded test sign-in code OTP_TEST_CODE) 2026-12-17 - review accepted, cleared
 Items 1-9 done; deviations accepted. Nothing in flight. Next: R4 commission ledger and payouts plan on user command.
+
+## PLAN DRAFT 2026-12-18 (user /riper plan): R4 commission ledger and payouts, backend only
+User answers: purchase gets nullable referrer (instructor) and creator columns, set later by R3/R3b; creator rows written only when a creator is set; weekly cap default KES 500,000 (env key); refund after batched/paid = negative row netted off the next payout. Frontend is a separate plan. No checklist recorded until approved; full draft is in the chat reply.
+
+## Approved Checklist (2026-12-18, user "Approved, start with /riper execute") -- R4 commission ledger and payouts (backend only)
+Decisions: purchase gets nullable referrer_usr_id and creator_usr_id (set later by R3/R3b); creator rows only when creator set; commission, WHT, hold days as dated rows in tbl_rate (not new rate tables); WHT gross = net/(1 - rate/100); earner gets net, GariPro pays WHT on top; statuses held/payable/batched/paid/reversed, batch open/paused/closed, payout pending/sending/paid/failed; append-only triggers; payout gate = verified number + KRA PIN + no spike (>20 sales/day) + no 72h number hold + total >= min; cap exceeded => batch paused, alert; pause switch in tbl_setting; late refund = negative row netted off next payout; B2C is R5 (admin marks payouts paid by hand). Env keys (example.json only): PAYOUT_MIN_KES 1000, PAYOUT_WEEKLY_CAP_KES 500000, PAYOUT_SPIKE_SALES_PER_DAY 20, PAYOUT_NUMBER_CHANGE_HOLD_HOURS 72, PAYOUT_BATCH_HOUR 6, COMMISSION_JOB_INTERVAL_SECONDS 3600. Permissions: commissions.read_own + payout_details.manage_own (instructor, content_creator); commissions.read_all, payouts.read_all, payouts.manage, purchases.refund (admin). Permission count 29 -> 35.
+A. 1 docs/commission_api.md (contract, written first). 2 billing/352 + 401 purchase columns. 3 public/commission/350-354 tables + 400 constraints + 410 triggers. 4 850 seed rates/setting. 5 650+ procedures and functions (each write calls spo_audit_log_write). 6 replace spo_purchase_mark_paid (same signature) to write commissions. 7 rbac 850 six permissions. 8 db/common.go encrypted names (mpesa_phone, kra_pin, previous_mpesa_phone).
+B. 9 models/commission.go, payout.go. 10 services commission_service, payout_service, commission_errors. 11 commission_jobs.go (sweep, Friday batch, hookable alert sender, number-change notice). 12 controllers + routes/commission_routes.go + refund route + routes.go. 13 main.go starts jobs; env.example.json six keys.
+C. 14 SQL tests (rolled back). 15 service and route tests, no real sends. 16 RBAC test counts 29 -> 35.
+D. 17 apply SQL in order (no destructive DDL), go build, go vet, REQUIRE_DB=1 go test ./tests/... (baseline 174). 18 progress.md, activeContext.md; commit nothing.
+
+## EXECUTED 2026-12-18: R4 commission ledger and payouts checklist items 1-18 (backend), uncommitted
+All items done; 206 tests pass. Next: /riper review on user command. Then the user decides on commit, push, and the R4 frontend plan. User still adds OTP_TEST_CODE to their own config/env.json.
+
+## Completed Checklist (R4 commission ledger and payouts, backend) 2026-12-18 - review accepted, not committed
+Checklist items 1-18 done; 206 tests pass. Nothing in flight. Next on user command: commit/push, R4 frontend plan, R3 invites, R3b, R5 B2C.

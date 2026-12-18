@@ -63,6 +63,14 @@ var EncryptionConfig = struct {
 		// Only the student function and the internal secret function return a voucher_code key.
 		"p_voucher_code": true,
 		"voucher_code":   true,
+		// Payout details (R4): the M-Pesa number and the KRA PIN are stored as deterministic ciphertext. The map
+		// serves both directions: shouldEncrypt checks the exact name, so the p_ names encrypt the procedure
+		// parameters and the plain names decrypt the keys of the JSON the functions return.
+		"p_mpesa_phone":        true,
+		"mpesa_phone":          true,
+		"p_kra_pin":            true,
+		"kra_pin":              true,
+		"previous_mpesa_phone": true,
 	},
 
 	FunctionEncryptedFields: map[string]map[string]bool{

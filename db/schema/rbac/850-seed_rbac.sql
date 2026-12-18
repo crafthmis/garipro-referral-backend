@@ -35,7 +35,13 @@ INSERT INTO public.tbl_permission (name, resource, action, description) VALUES
     ('lov.manage',                      'lov',          'manage',                  'Edit the lists of values'),
     ('purchases.create',                'purchases',    'create',                  'Buy a licence category'),
     ('purchases.read_own',              'purchases',    'read_own',                'Read your own purchases'),
-    ('purchases.read_all',              'purchases',    'read_all',                'Read every purchase')
+    ('purchases.read_all',              'purchases',    'read_all',                'Read every purchase'),
+    ('commissions.read_own',            'commissions',  'read_own',                'Read your own commissions'),
+    ('payout_details.manage_own',       'payout_details', 'manage_own',            'Read and save your own payout details'),
+    ('commissions.read_all',            'commissions',  'read_all',                'Read every commission'),
+    ('payouts.read_all',                'payouts',      'read_all',                'Read payout batches and payout details'),
+    ('payouts.manage',                  'payouts',      'manage',                  'Verify payout details, mark payouts, pause payouts'),
+    ('purchases.refund',                'purchases',    'refund',                  'Refund a paid purchase')
 ON CONFLICT (name) DO NOTHING;
 
 -- admin holds every permission in the catalogue.
@@ -53,7 +59,8 @@ JOIN public.tbl_permission p ON p.name IN (
     'schools.create', 'schools.verify', 'schools.edit', 'schools.merge',
     'applications.read', 'applications.edit', 'applications.approve', 'applications.reject', 'applications.read_files',
     'instructors.create', 'instructors.read', 'instructors.suspend', 'instructors.reinstate', 'instructors.change_placement',
-    'referrals.create', 'referrals.read_all', 'referrals.revoke')
+    'referrals.create', 'referrals.read_all', 'referrals.revoke',
+    'commissions.read_own', 'payout_details.manage_own')
 WHERE r.name = 'content_creator'
 ON CONFLICT (role_id, prm_id) DO NOTHING;
 
@@ -63,7 +70,8 @@ SELECT r.role_id, p.prm_id
 FROM public.tbl_role r
 JOIN public.tbl_permission p ON p.name IN (
     'instructors.read_own', 'instructors.change_own_school', 'instructors.change_own_branch',
-    'referrals.create', 'referrals.read_own')
+    'referrals.create', 'referrals.read_own',
+    'commissions.read_own', 'payout_details.manage_own')
 WHERE r.name = 'instructor'
 ON CONFLICT (role_id, prm_id) DO NOTHING;
 

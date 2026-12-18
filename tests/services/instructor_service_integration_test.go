@@ -466,7 +466,7 @@ func TestInstructorServiceRoundTrip(t *testing.T) {
 		t.Errorf("duplicate staff: %v", err)
 	}
 	perms, _ := services.GetUserPermissions(ctx, staff.UsrID)
-	if len(perms) != 17 {
+	if len(perms) != 19 { // 17 staff permissions plus commissions.read_own and payout_details.manage_own (R4)
 		t.Errorf("a content creator holds %d permissions", len(perms))
 	}
 	var ie *services.InstructorError

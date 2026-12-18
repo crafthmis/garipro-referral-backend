@@ -73,6 +73,10 @@ func main() {
 	fmt.Println("✓ M-Pesa payment reconciler started")
 	go services.StartMpesaStuckWatch(jobsCtx)
 	fmt.Println("✓ M-Pesa stuck-payment watch started")
+	go services.StartCommissionSweep(jobsCtx)
+	fmt.Println("✓ Commission sweep started")
+	go services.StartPayoutBatch(jobsCtx)
+	fmt.Println("✓ Friday payout batch job started")
 
 	if os.Getenv("GO_ENV") == "production" {
 		gin.SetMode(gin.ReleaseMode)

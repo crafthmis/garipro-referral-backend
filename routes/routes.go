@@ -27,6 +27,7 @@ func SetupRouter(router *gin.Engine) *gin.Engine {
 	RegisterInstructorRoutes(api, utils.JWTWithRBACMiddleware())
 	RegisterReferralRoutes(api, utils.JWTWithRBACMiddleware())
 	RegisterPurchaseRoutes(api, utils.JWTWithRBACMiddleware())
+	RegisterCommissionRoutes(api, utils.JWTWithRBACMiddleware())
 	RegisterLOVRoutes(api, utils.JWTWithRBACMiddleware())
 
 	return router

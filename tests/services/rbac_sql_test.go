@@ -11,10 +11,11 @@ var creatorPermissions = []string{
 	"applications.read", "applications.edit", "applications.approve", "applications.reject", "applications.read_files",
 	"instructors.create", "instructors.read", "instructors.suspend", "instructors.reinstate", "instructors.change_placement",
 	"referrals.create", "referrals.read_all", "referrals.revoke",
+	"commissions.read_own", "payout_details.manage_own",
 }
 
 var instructorPermissions = []string{"instructors.read_own", "instructors.change_own_school", "instructors.change_own_branch",
-	"referrals.create", "referrals.read_own"}
+	"referrals.create", "referrals.read_own", "commissions.read_own", "payout_details.manage_own"}
 
 var studentPermissions = []string{"purchases.create", "purchases.read_own"}
 
@@ -30,6 +31,10 @@ func TestRBACSeedAndChecks(t *testing.T) {
 	total := f.IntRow(`SELECT count(*) FROM public.tbl_permission`)
 	if total < 20 {
 		t.Fatalf("catalogue has %d permissions", total)
+	}
+	// R4 added six permissions: the catalogue went from 29 to 35.
+	if total != 35 {
+		t.Fatalf("catalogue has %d permissions, want 35", total)
 	}
 
 	rows, err := f.Tx.QueryContext(f.Ctx, `SELECT name FROM public.tbl_permission`)
@@ -77,6 +82,27 @@ func TestRBACSeedAndChecks(t *testing.T) {
 	for _, n := range []string{"staff_users.create", "payments.read_all", "payments.read_stuck", "payments.resolve", "lov.manage"} {
 		if f.BoolRow(check, creator, n) {
 			t.Errorf("content_creator allowed %s", n)
+		}
+	}
+	// R4: the earner permissions go to instructor and content_creator, the staff ones to admin only, none to a student.
+	earnerOwn := []string{"commissions.read_own", "payout_details.manage_own"}
+	staffOnly := []string{"commissions.read_all", "payouts.read_all", "payouts.manage", "purchases.refund"}
+	for _, n := range append(append([]string{}, earnerOwn...), staffOnly...) {
+		if !f.BoolRow(check, admin, n) {
+			t.Errorf("admin denied %s", n)
+		}
+		if f.BoolRow(check, student, n) {
+			t.Errorf("student allowed %s", n)
+		}
+	}
+	for _, n := range earnerOwn {
+		if !f.BoolRow(check, instructor, n) || !f.BoolRow(check, creator, n) {
+			t.Errorf("instructor and content_creator must hold %s", n)
+		}
+	}
+	for _, n := range staffOnly {
+		if f.BoolRow(check, instructor, n) || f.BoolRow(check, creator, n) {
+			t.Errorf("instructor or content_creator allowed %s", n)
 		}
 	}
 	if f.BoolRow(check, 0, "schools.create") || f.BoolRow(check, -1, "schools.create") {
